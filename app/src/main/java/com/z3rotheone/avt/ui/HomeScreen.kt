@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
@@ -74,6 +75,7 @@ val Tool.icon: ImageVector
         Tool.REVERB -> Icons.Rounded.SurroundSound
         Tool.NOISE -> Icons.Rounded.AutoFixHigh
         Tool.EXTRACT -> Icons.Rounded.VideoFile
+        Tool.VIDEO -> Icons.Rounded.Movie
     }
 
 @Composable
@@ -142,8 +144,11 @@ fun HomeScreen(vm: AppViewModel, pickers: Pickers) {
                 }
             }
         }
-        items(Tool.entries) { t ->
+        items(Tool.entries - Tool.VIDEO) { t ->
             ToolCard(t) { if (vm.open(t) == null) pickers.pickFor(t) }
+        }
+        item(span = full) {
+            WideCard(Tool.VIDEO) { if (vm.open(Tool.VIDEO) == null) pickers.pickFor(Tool.VIDEO) }
         }
         item(span = full) { FolderCard(vm, pickers) }
         if (vm.recent.isNotEmpty()) {
@@ -215,6 +220,26 @@ private fun ToolCard(tool: Tool, onClick: () -> Unit) {
 }
 
 @Composable
+private fun WideCard(tool: Tool, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Toolz.Panel)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        IconTile(tool.icon)
+        Column {
+            Text(tool.title, style = MaterialTheme.typography.titleMedium)
+            Text(tool.blurb, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
+        }
+    }
+}
+
+@Composable
 fun FolderCard(vm: AppViewModel, pickers: Pickers) {
     Row(
         Modifier
@@ -255,7 +280,8 @@ private fun RecentRow(vm: AppViewModel, f: SavedFile) {
             .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.MusicNote, null, tint = Toolz.Purple)
+        val video = f.mime.startsWith("video/")
+        Icon(if (video) Icons.Rounded.Movie else Icons.Rounded.MusicNote, null, tint = Toolz.Purple)
         Column(
             Modifier
                 .weight(1f)

@@ -140,6 +140,9 @@ fun ResultSheet(vm: AppViewModel, r: SaveResult) {
                     "${if (one != null) clock(f.seconds, false) + "  ·  " else ""}${fileSize(r.files.sumOf { it.bytes })}",
                     style = MaterialTheme.typography.bodyMedium.merge(Digits), color = Toolz.TextDim
                 )
+                if (r.note != null) Text(
+                    r.note, style = MaterialTheme.typography.bodyMedium.merge(Digits), color = Toolz.TextDim
+                )
                 Text("In ${r.folder}", style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim)
             }
             if (r.usedFallback) Text(

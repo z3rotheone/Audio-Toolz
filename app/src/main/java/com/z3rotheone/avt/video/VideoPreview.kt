@@ -1,0 +1,190 @@
+@file:OptIn(UnstableApi::class)
+
+package com.z3rotheone.avt.video
+
+import android.content.Context
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SilenceMediaSource
+import com.z3rotheone.avt.dsp.MusicSource
+import com.z3rotheone.avt.media.PreviewPlayer
+import kotlin.math.abs
+
+/**
+ * Plays the edit on screen: the clips one after another at their own speed and volume, with
+ * the attached song alongside. Positions are seconds of the finished video.
+ */
+class VideoPreview(context: Context, private val onChange: () -> Unit, private val onProblem: (String) -> Unit) {
+    val player: ExoPlayer = ExoPlayer.Builder(context)
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            /* handleAudioFocus= */ true
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .build()
+    private val sources = DefaultMediaSourceFactory(context)
+    private val music = PreviewPlayer(context, ownFocus = false) {}
+
+    private var project = Project()
+    /** While a clip's edge is being dragged: that clip, playing from its uncut source. */
+    private var peeking: Clip? = null
+
+    /** What the person asked for, whether or not the first frame is ready yet. */
+    val isPlaying: Boolean get() = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+
+    init {
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = tune()
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && peeking == null) startMusic() else music.pause()
+                onChange()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) player.playWhenReady = false
+                onChange()
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onChange()
+
+            override fun onPlayerError(error: PlaybackException) {
+                player.playWhenReady = false
+                onProblem("The preview can't show one of these clips. Saving may still work.")
+            }
+        })
+    }
+
+    /** Loads a changed list of clips, landing on [at]. */
+    fun load(p: Project, at: Double) {
+        project = p
+        peeking = null
+        player.setScrubbingModeEnabled(false)
+        if (p.clips.isEmpty()) {
+            player.stop()
+            player.clearMediaItems()
+            return
+        }
+        val i = p.indexAt(at)
+        player.setMediaSources(p.clips.map(::source), i, local(i, at))
+        player.prepare()
+        tune()
+    }
+
+    /** Takes in changes that don't need the clips loaded again: speed, volume, captions. */
+    fun update(p: Project) {
+        project = p
+        tune()
+    }
+
+    private fun source(c: Clip): MediaSource {
+        // A photo has nothing to play, so silence keeps time while the screen shows it.
+        if (c.photo) return SilenceMediaSource((c.seconds * 1_000_000).toLong())
+        val item = MediaItem.Builder().setUri(c.uri).setClippingConfiguration(VideoExporter.clipping(c)).build()
+        return sources.createMediaSource(item)
+    }
+
+    private fun tune() {
+        if (peeking != null) return
+        val c = project.clips.getOrNull(player.currentMediaItemIndex) ?: return
+        if (player.playbackParameters.speed != c.speed) player.setPlaybackSpeed(c.speed)
+        player.volume = project.gainOf(c).coerceIn(0f, 1f)
+    }
+
+    val position: Double
+        get() {
+            val i = player.currentMediaItemIndex
+            val c = project.clips.getOrNull(i) ?: return 0.0
+            return project.starts[i] + (player.currentPosition / 1000.0 / c.speed).coerceIn(0.0, c.seconds)
+        }
+
+    private fun local(i: Int, sec: Double): Long {
+        val c = project.clips[i]
+        return ((sec - project.starts[i]).coerceIn(0.0, c.seconds) * c.speed * 1000).toLong()
+    }
+
+    fun play() {
+        if (project.clips.isEmpty()) return
+        if (player.playbackState == Player.STATE_ENDED || position > project.seconds - 0.05) seek(0.0)
+        player.setScrubbingModeEnabled(false)
+        player.play()
+    }
+
+    fun pause() = player.pause()
+
+    fun seek(sec: Double) {
+        if (project.clips.isEmpty() || peeking != null) return
+        val i = project.indexAt(sec)
+        player.seekTo(i, local(i, sec))
+        if (player.isPlaying) startMusic()
+    }
+
+    /** Faster, rougher seeking while a finger is on the timeline. */
+    fun scrub(on: Boolean) = player.setScrubbingModeEnabled(on)
+
+    /** Shows [sec] of the clip's uncut source, so you can see what a trim will keep. */
+    fun peek(c: Clip, sec: Double) {
+        if (c.photo) return
+        if (peeking?.id != c.id) {
+            peeking = c
+            player.pause()
+            player.setMediaItem(MediaItem.fromUri(c.uri))
+            player.prepare()
+            player.setScrubbingModeEnabled(true)
+        }
+        player.seekTo((sec * 1000).toLong())
+    }
+
+    // ---- The attached song ----
+
+    private var loaded: Song? = null
+    private var loadedSeconds = 0.0
+
+    private fun startMusic() {
+        val s = project.song
+        if (s == null || s.volume <= 0f) {
+            music.pause()
+            return
+        }
+        val total = project.seconds
+        if (s != loaded || total != loadedSeconds) {
+            loaded = s
+            loadedSeconds = total
+            val track = s.track()
+            music.load { MusicSource(track, (total * s.pcm.sampleRate).toLong()) }
+        }
+        music.seek((position * s.pcm.sampleRate).toLong())
+        music.play()
+    }
+
+    /** Called often while playing: nudges the song back if the two have drifted apart. */
+    fun keepTogether() {
+        val s = project.song ?: return
+        if (s != loaded || project.seconds != loadedSeconds) {
+            if (player.isPlaying) startMusic()
+            return
+        }
+        if (!player.isPlaying || !music.isPlaying) return
+        val at = position
+        if (abs(music.position.toDouble() / s.pcm.sampleRate - at) > 0.15) {
+            music.seek((at * s.pcm.sampleRate).toLong())
+        }
+    }
+
+    fun attach(view: TextureView) = player.setVideoTextureView(view)
+    fun detach(view: TextureView) = player.clearVideoTextureView(view)
+
+    fun release() {
+        music.unload()
+        player.release()
+    }
+}

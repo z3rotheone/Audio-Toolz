@@ -4,11 +4,11 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.edit
+import com.z3rotheone.avt.video.SizeCap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -44,8 +44,8 @@ class Storage(private val context: Context) {
     }
 
     /** Readable name for the save folder, such as "Music/AVT". */
-    fun folderLabel(): String {
-        val uri = folder ?: return DEFAULT_LABEL
+    fun folderLabel(video: Boolean = false): String {
+        val uri = folder ?: return if (video) DEFAULT_VIDEO_LABEL else DEFAULT_LABEL
         val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return "Chosen folder"
         val path = id.substringAfter(':', "")
         val volume = id.substringBefore(':')
@@ -61,14 +61,14 @@ class Storage(private val context: Context) {
 
     class Saved(val file: SavedFile, val usedFallback: Boolean)
 
-    /** Copies [src] to the save folder. If that folder is gone, uses Music/AVT instead. */
+    /** Copies [src] to the save folder. If that folder is gone, uses the default one instead. */
     fun save(src: File, name: String, mime: String, seconds: Double): Saved {
         val tree = folder
         if (tree != null) {
             val uri = runCatching { saveToTree(src, tree, name, mime) }.getOrNull()
             if (uri != null) return Saved(remember(src, uri, name, mime, seconds), false)
         }
-        val uri = saveToMusic(src, name, mime)
+        val uri = saveToLibrary(src, name, mime)
         return Saved(remember(src, uri, name, mime, seconds), tree != null)
     }
 
@@ -84,14 +84,17 @@ class Storage(private val context: Context) {
         return doc
     }
 
-    private fun saveToMusic(src: File, name: String, mime: String): Uri {
+    private fun saveToLibrary(src: File, name: String, mime: String): Uri {
+        val video = mime.startsWith("video/")
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/AVT")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) DEFAULT_VIDEO_LABEL else DEFAULT_LABEL)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val table = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
+        val table = if (video) MediaStore.Video.Media.getContentUri(volume)
+        else MediaStore.Audio.Media.getContentUri(volume)
         val uri = resolver.insert(table, values)
             ?: throw IOException("Couldn't create the file. Pick a different save folder and try again.")
         try {
@@ -160,8 +163,15 @@ class Storage(private val context: Context) {
         get() = prefs.getString("quality", null)?.let { n -> Quality.entries.find { it.name == n } } ?: Quality.BEST
         set(v) = prefs.edit { putString("quality", v.name) }
 
+    /** The size button used last time, so the next save starts there. */
+    var videoCap: SizeCap
+        get() = prefs.getString("video_cap", null)?.let { n -> SizeCap.entries.find { it.name == n } } ?: SizeCap.NONE
+        set(v) = prefs.edit { putString("video_cap", v.name) }
+
     companion object {
+        // Android keeps these two apart: it won't take a video in Music or a song in Movies.
         const val DEFAULT_LABEL = "Music/AVT"
+        const val DEFAULT_VIDEO_LABEL = "Movies/AVT"
         private const val MAX_RECENT = 30
 
         /** Strips characters Android won't allow in file names. */

@@ -27,7 +27,12 @@ data class PlayWindow(
 )
 
 /** Plays a [PcmSource] through the live effect chain. Settings can change while it plays. */
-class PreviewPlayer(context: Context, private val onStopped: () -> Unit) {
+class PreviewPlayer(
+    context: Context,
+    /** False when something else, like the video player, already holds the phone's audio. */
+    private val ownFocus: Boolean = true,
+    private val onStopped: () -> Unit
+) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val main = Handler(Looper.getMainLooper())
 
@@ -63,7 +68,7 @@ class PreviewPlayer(context: Context, private val onStopped: () -> Unit) {
     fun play() {
         if (run != null) return
         val make = factory ?: return
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+        if (ownFocus && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
         val src = runCatching(make).getOrNull() ?: return
         var from = restAt
         val w = window
@@ -77,7 +82,7 @@ class PreviewPlayer(context: Context, private val onStopped: () -> Unit) {
         restAt = r.heard()
         run = null
         r.quit = true
-        audio.abandonAudioFocusRequest(focus)
+        if (ownFocus) audio.abandonAudioFocusRequest(focus)
         onStopped()
     }
 
@@ -97,7 +102,7 @@ class PreviewPlayer(context: Context, private val onStopped: () -> Unit) {
         if (run !== r) return
         run = null
         restAt = window?.takeIf { !it.inverted }?.start ?: 0
-        audio.abandonAudioFocusRequest(focus)
+        if (ownFocus) audio.abandonAudioFocusRequest(focus)
         onStopped()
     }
 

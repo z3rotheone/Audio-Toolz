@@ -264,6 +264,37 @@ class ScreensTest {
         assertTrue("$sms did not open", opened)
     }
 
+    /** Finds a real newer release, downloads it, and gets as far as Android's own installer. */
+    @Test
+    fun updates() {
+        rule.runOnUiThread {
+            vm.updater.installed = 0
+            vm.checkForUpdate()
+        }
+        rule.waitUntil(30_000) { !vm.checkingForUpdate }
+        if (vm.update == null) {
+            Log.i("AT", "nothing released yet, message: ${vm.message}")
+            return
+        }
+        Log.i("AT", "found ${vm.update}")
+        shot("85-update")
+        tap("Update")
+        rule.waitUntil(90_000) { vm.busy == null }
+        assertEquals(null, vm.message)
+        val apk = File(context.cacheDir, "update/AVT.apk")
+        assertEquals(vm.update!!.bytes, apk.length())
+        val inside = context.packageManager.getPackageArchiveInfo(apk.path, 0)!!
+        Log.i("AT", "downloaded ${inside.packageName} ${inside.versionName}")
+        assertEquals(context.packageName, inside.packageName)
+        assertEquals(vm.update!!.version, androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(inside).toInt())
+        Thread.sleep(3000)
+        inst.uiAutomation.takeScreenshot().let { b ->
+            File(shots, "86-installer.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        device.pressBack()
+        device.pressHome()
+    }
+
     @Test
     fun badVideoExplainsItself() {
         rule.runOnUiThread { vm.offer(asset("silent.mp4")) }

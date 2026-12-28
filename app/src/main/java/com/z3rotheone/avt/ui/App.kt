@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,7 @@ import com.z3rotheone.avt.Tool
 import com.z3rotheone.avt.media.SavedFile
 
 /** Opens the system pickers from anywhere in the app. */
-class Pickers(val pickFor: (Tool) -> Unit, val pickFolder: () -> Unit)
+class Pickers(val pickFor: (Tool) -> Unit, val pickFolder: () -> Unit, val pickSong: () -> Unit)
 
 @Composable
 fun App(vm: AppViewModel) {
@@ -36,6 +37,13 @@ fun App(vm: AppViewModel) {
     val many = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         vm.load(uris)
     }
+    // Android's own gallery picker: thumbnails instead of file names, and no permission needed.
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
+        vm.load(uris)
+    }
+    val song = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.editor?.attach(uri)
+    }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) vm.chooseFolder(uri)
     }
@@ -45,15 +53,22 @@ fun App(vm: AppViewModel) {
                 when (tool) {
                     Tool.MERGE -> many.launch(MEDIA)
                     Tool.EXTRACT -> one.launch(arrayOf("video/*"))
+                    Tool.VIDEO -> gallery.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
                     else -> one.launch(MEDIA)
                 }
             }
         },
-        pickFolder = { guard(vm) { folder.launch(vm.storage.folder) } }
+        pickFolder = { guard(vm) { folder.launch(vm.storage.folder) } },
+        pickSong = { guard(vm) { song.launch(MEDIA) } }
     )
 
     val tool = vm.tool
-    if (tool == null) HomeScreen(vm, pickers) else {
+    val editor = vm.editor
+    if (tool == null) HomeScreen(vm, pickers)
+    else if (editor != null) VideoScreen(vm, editor, pickers)
+    else {
         BackHandler(enabled = vm.busy == null) { vm.goHome() }
         if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
     }

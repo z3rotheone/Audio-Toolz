@@ -65,22 +65,37 @@ class AudioDecoder(private val context: Context) {
     }
 
     /**
-     * Decodes everything into [outFile]. The result is always 44.1 or 48 kHz; pass
-     * [forceRate] to make several clips match each other.
+     * Decodes into [outFile]. The result is always 44.1 or 48 kHz; pass [forceRate] to make
+     * several clips match each other.
+     *
+     * With [fromUs] and [toUs], decodes just that stretch and lines it up exactly with the
+     * file's clock, so it stays in step with the picture. Otherwise it takes everything.
      */
     fun decode(
         uri: Uri,
         outFile: File,
         forceRate: Int? = null,
         onProgress: (Float) -> Unit = {},
-        cancelled: () -> Boolean = { false }
+        cancelled: () -> Boolean = { false },
+        fromUs: Long = -1,
+        toUs: Long = Long.MAX_VALUE
     ): DecodedAudio = withAudioTrack(uri) { t ->
-        val durationUs = t.format.longOr(MediaFormat.KEY_DURATION, 0L)
+        val timed = fromUs >= 0
+        val fileUs = t.format.longOr(MediaFormat.KEY_DURATION, 0L)
+        val durationUs = if (timed && fileUs > 0) minOf(fileUs, toUs) - fromUs else fileUs
         val free = outFile.parentFile?.usableSpace ?: Long.MAX_VALUE
         if (durationUs / 1_000_000 * 48_000 * 4 > free - 50_000_000) {
             throw AudioException("Not enough free space on your phone to open this file.")
         }
         t.extractor.selectTrack(t.index)
+        // Start a little early: the first packets after a jump don't decode cleanly.
+        if (timed) t.extractor.seekTo(maxOf(0, fromUs - 120_000), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        if (timed) {
+            // These tell the decoder to trim the start of the file, which is wrong mid-file and
+            // would leave its clock out by the same amount. The clock alone is enough here.
+            t.format.removeKey("encoder-delay")
+            t.format.removeKey("encoder-padding")
+        }
         val codec = try {
             MediaCodec.createDecoderByType(t.mime).apply {
                 configure(t.format, null, null, 0)
@@ -103,6 +118,7 @@ class AudioDecoder(private val context: Context) {
             var inputDone = false
             var outputDone = false
             var idle = 0
+            var framesIn = 0L // source frames written so far, when lining up with the clock
 
             fun openWriter(): PcmWriter {
                 val outRate = forceRate ?: standardRate(inRate)
@@ -116,14 +132,15 @@ class AudioDecoder(private val context: Context) {
                     val i = codec.dequeueInputBuffer(5_000)
                     if (i >= 0) {
                         val n = t.extractor.readSampleData(codec.getInputBuffer(i)!!, 0)
-                        if (n < 0) {
+                        if (n < 0 || t.extractor.sampleTime > toUs) {
                             codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
                             val pts = t.extractor.sampleTime
                             codec.queueInputBuffer(i, 0, n, pts, 0)
                             t.extractor.advance()
-                            if (durationUs > 0) onProgress((pts.toFloat() / durationUs).coerceIn(0f, 1f))
+                            val done = if (timed) pts - fromUs else pts
+                            if (durationUs > 0) onProgress((done.toFloat() / durationUs).coerceIn(0f, 1f))
                         }
                     }
                 }
@@ -144,6 +161,11 @@ class AudioDecoder(private val context: Context) {
                         data.limit(info.offset + info.size)
                         buf.clear()
                         toStereo(data.order(ByteOrder.nativeOrder()), channels, encoding, buf)
+                        if (timed) {
+                            val at = (info.presentationTimeUs - fromUs) * inRate / 1_000_000
+                            line(buf, at - framesIn, ((toUs - fromUs) / 1e6 * inRate).toLong() - framesIn)
+                            framesIn += buf.frames
+                        }
                         val r = resampler
                         if (r == null) w.write(buf) else {
                             resampled.clear()
@@ -222,6 +244,22 @@ class AudioDecoder(private val context: Context) {
             rate == 44_100 || rate == 48_000 -> rate
             rate % 11_025 == 0 -> 44_100
             else -> 48_000
+        }
+
+        /**
+         * Makes [buf] start [gap] frames after what came before it: silence fills a hole, and
+         * anything early is dropped. Tiny differences are only rounding, so they are left alone.
+         */
+        private fun line(buf: FloatBuf, gap: Long, room: Long) {
+            if (gap < -32) buf.dropFirst((-gap * 2).coerceAtMost(buf.size.toLong()).toInt())
+            else if (gap > 32) {
+                val fill = FloatBuf()
+                fill.appendSilence((gap.coerceAtMost(room.coerceAtLeast(0)) * 2).toInt())
+                fill.append(buf)
+                buf.clear()
+                buf.append(fill)
+            }
+            if (buf.frames > room) buf.resize((room.coerceAtLeast(0) * 2).toInt())
         }
 
         private fun MediaFormat.intOr(key: String, default: Int) =

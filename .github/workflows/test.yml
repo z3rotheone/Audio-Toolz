@@ -2,7 +2,7 @@ name: Test on emulator
 
 on:
   push:
-    branches: ["test/**"]
+    branches: ["test/**", "try/**"] # try/ only compiles and runs the quick tests
   workflow_dispatch:
 
 permissions:
@@ -26,16 +26,22 @@ jobs:
         run: |
           mkdir -p out
           chmod +x gradlew
-          ./gradlew assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace 2>&1 | tee out/build.txt
+          if [[ "$GITHUB_REF" == refs/heads/try/* ]]; then
+            ./gradlew compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest 2>&1 | tee out/build.txt
+            exit ${PIPESTATUS[0]}
+          fi
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace 2>&1 | tee out/build.txt
           exit ${PIPESTATUS[0]}
 
       - name: Allow hardware speed-up
+        if: startsWith(github.ref, 'refs/heads/try/') == false
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       - name: Run on emulator
+        if: startsWith(github.ref, 'refs/heads/try/') == false
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -56,7 +62,7 @@ jobs:
           path: out
 
       - name: Put results on the test-results branch
-        if: always() && startsWith(github.ref, 'refs/heads/test/')
+        if: always() && (startsWith(github.ref, 'refs/heads/test/') || startsWith(github.ref, 'refs/heads/try/'))
         run: |
           cp app/build/outputs/apk/release/app-release.apk out/ 2>/dev/null || true
           ls -la out

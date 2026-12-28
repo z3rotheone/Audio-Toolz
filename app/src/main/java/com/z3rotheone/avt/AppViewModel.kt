@@ -30,6 +30,7 @@ import com.z3rotheone.avt.media.Quality
 import com.z3rotheone.avt.media.Renderer
 import com.z3rotheone.avt.media.SavedFile
 import com.z3rotheone.avt.media.Storage
+import com.z3rotheone.avt.video.VideoEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,7 +51,8 @@ enum class Tool(val title: String, val blurb: String) {
     SPEED("Speed", "Slow it down or speed it up"),
     REVERB("Reverb", "Add room and echo"),
     NOISE("Noise reduction", "Clean up hiss and hum"),
-    EXTRACT("Video to audio", "Save a video's sound");
+    EXTRACT("Video to audio", "Save a video's sound"),
+    VIDEO("Video editor", "Cut, join, resize, and add music or text");
 
     /** Tools where you can flip between the original and the changed sound. */
     val canCompare: Boolean get() = this == PITCH || this == SPEED || this == REVERB || this == NOISE
@@ -64,7 +66,13 @@ data class Incoming(val uri: Uri, val name: String)
 
 class Busy(val label: String, val progress: Float)
 
-class SaveResult(val files: List<SavedFile>, val folder: String, val usedFallback: Boolean)
+class SaveResult(
+    val files: List<SavedFile>,
+    val folder: String,
+    val usedFallback: Boolean,
+    /** Extra detail for videos, such as "1080p  ·  30 FPS". */
+    val note: String? = null
+)
 
 enum class SplitMode(val label: String) {
     MARKS("My cuts"), PARTS("Equal"), LENGTH("Length"), SILENCE("Silence")
@@ -106,6 +114,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var folderLabel by mutableStateOf(storage.folderLabel())
         private set
     var hasCustomFolder by mutableStateOf(storage.folder != null)
+        private set
+
+    /** The video editor, while that tool is open. */
+    var editor by mutableStateOf<VideoEditor?>(null)
         private set
 
     // ---- Preview ----
@@ -225,6 +237,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun open(t: Tool): Incoming? {
         closeFiles()
         resetSettings()
+        if (t == Tool.VIDEO) editor = VideoEditor(this)
         tool = t
         val waiting = incoming
         incoming = null
@@ -253,6 +266,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun closeFiles() {
+        editor?.close()
+        editor = null
         learnJob?.cancel()
         player.unload()
         playing = false
@@ -261,6 +276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         file = null
         mergeFiles.clear()
         gone.forEach { it.clip.file.delete() }
+        if (busy == null) workDir.listFiles()?.forEach { it.delete() }
     }
 
     private fun resetSettings() {
@@ -278,11 +294,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Opening files ----
 
-    private fun newWorkFile(ext: String) = File(workDir, "${counter.incrementAndGet()}.$ext")
+    internal fun newWorkFile(ext: String) = File(workDir, "${counter.incrementAndGet()}.$ext")
 
     fun load(uris: List<Uri>) {
         val t = tool ?: return
         if (uris.isEmpty()) return
+        if (t == Tool.VIDEO) {
+            editor?.add(uris)
+            return
+        }
         val merge = t == Tool.MERGE
         val list = if (merge) uris else uris.take(1)
         work("Opening…") { cancelled ->
@@ -354,7 +374,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun pause() = player.pause()
+    fun pause() {
+        player.pause()
+        editor?.pause()
+    }
 
     fun seek(sec: Double) {
         val s = sec.coerceIn(0.0, seconds)
@@ -765,6 +788,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Tool.SPLIT -> file != null && pieces.size >= 2
             Tool.TRIM -> file != null && trimmedSeconds >= 0.05
             Tool.NOISE -> file != null && noiseReady
+            Tool.VIDEO -> editor?.project?.clips?.isNotEmpty() == true
             null -> false
             else -> file != null
         }
@@ -789,7 +813,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Background work ----
 
-    private fun work(label: String, block: suspend (cancelled: () -> Boolean) -> Unit) {
+    /** Shows a finished save. */
+    internal fun finished(r: SaveResult) {
+        recent = storage.recent()
+        result = r
+    }
+
+    internal fun work(label: String, block: suspend (cancelled: () -> Boolean) -> Unit) {
         if (busy != null) return
         val flag = AtomicBoolean(false)
         cancelFlag = flag
@@ -807,7 +837,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 message = "Your phone ran out of memory. Close some apps and try again."
             } finally {
                 if (cancelFlag === flag) busy = null
-                WorkService.stop(app)
+                // Unless something new has started since this was cancelled.
+                if (busy == null) WorkService.stop(app)
             }
         }
     }
@@ -818,7 +849,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy = null
     }
 
-    private fun progress(label: String): (Float) -> Unit {
+    internal fun progress(label: String): (Float) -> Unit {
         val flag = cancelFlag
         var last = -1
         return { p ->
@@ -849,6 +880,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         cancelFlag.set(true)
+        editor?.close()
         player.unload()
     }
 

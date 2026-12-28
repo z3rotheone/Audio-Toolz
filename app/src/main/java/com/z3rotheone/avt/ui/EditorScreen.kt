@@ -194,7 +194,7 @@ fun EditorScreen(vm: AppViewModel, tool: Tool, pickers: Pickers) {
                     style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim
                 )
             }
-            Tool.MERGE -> Unit
+            Tool.MERGE, Tool.VIDEO -> Unit
         }
     }
 }
@@ -285,7 +285,7 @@ private fun fadeText(s: Float) = if (s < 0.05f) "Off" else "${AppViewModel.trimZ
 
 /** Label, nudge buttons around a time you can tap to type, and a "use the playhead" button. */
 @Composable
-private fun TimeRow(label: String, value: Double, onChange: (Double) -> Unit, onHere: () -> Unit) {
+fun TimeRow(label: String, value: Double, onChange: (Double) -> Unit, onHere: () -> Unit) {
     var typing by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
