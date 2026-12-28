@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 
@@ -35,6 +36,7 @@ class WorkService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
         else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         runCatching { ServiceCompat.startForeground(this, 1, note, type) }
+            .onFailure { Log.w("AudioToolz", "Working without the background notice", it) }
         return START_NOT_STICKY
     }
 
@@ -46,6 +48,7 @@ class WorkService : Service() {
         // The work itself runs without this, so a refusal here is not worth reporting.
         fun start(c: Context) {
             runCatching { c.startService(Intent(c, WorkService::class.java)) }
+                .onFailure { Log.w("AudioToolz", "Couldn't start the background service", it) }
         }
 
         fun stop(c: Context) {

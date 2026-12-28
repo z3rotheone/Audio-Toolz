@@ -108,9 +108,9 @@ class EngineTest {
                 }
                 val like = likeness(c, back)
                 Log.i("AT", "$src -> $f $q ${out.length()} bytes ${ms}ms sec=${back.seconds} meta=$meta mono=${back.mono} like=$like mime=${f.mime}")
-                assertEquals("$src $f $q length", c.seconds, back.seconds, 0.12)
+                assertEquals("$src $f $q length", c.seconds, back.seconds, 0.001)
                 assertEquals("$src $f $q channels", c.mono, back.mono)
-                assertTrue("$src $f $q sounds different ($like)", like > 0.98f)
+                assertTrue("$src $f $q sounds different ($like)", like > 0.999f)
                 assertEquals("$src $f $q shown length", c.seconds * 1000, (meta ?: 0).toDouble(), 150.0)
                 back.file.delete()
             }
@@ -147,7 +147,7 @@ class EngineTest {
         val out = File(dir, "copy.m4a")
         val v = asset("clip.mp4")
         decoder.copyAac(v, out, {}, { false })
-        assertTrue(likeness(decode(v).clip, decode(Uri.fromFile(out)).clip) > 0.98f)
+        assertTrue(likeness(decode(v).clip, decode(Uri.fromFile(out)).clip) > 0.999f)
     }
 
     @Test

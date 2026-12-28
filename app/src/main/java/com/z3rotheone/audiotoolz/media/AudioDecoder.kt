@@ -193,6 +193,7 @@ class AudioDecoder(private val context: Context) {
                 val data = ByteBuffer.allocateDirect(size)
                 val info = MediaCodec.BufferInfo()
                 var first = -1L
+                var packets = 0L
                 while (true) {
                     if (cancelled()) throw CancellationException()
                     val n = t.extractor.readSampleData(data, 0)
@@ -203,8 +204,13 @@ class AudioDecoder(private val context: Context) {
                     muxer.writeSampleData(track, data, info)
                     if (durationUs > 0) onProgress((pts.toFloat() / durationUs).coerceIn(0f, 1f))
                     t.extractor.advance()
+                    packets++
                 }
                 muxer.stop()
+                val delay = t.format.intOr("encoder-delay", 0)
+                val padding = t.format.intOr("encoder-padding", 0)
+                val frames = packets * 1024 - delay - padding
+                if (delay > 0 && frames > 0) GaplessTag.write(outFile, delay, padding, frames)
             } finally {
                 muxer.release()
             }

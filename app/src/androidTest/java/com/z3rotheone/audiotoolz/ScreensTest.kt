@@ -94,13 +94,15 @@ class ScreensTest {
     }
 
     private fun checkPlayback() {
-        rule.onNodeWithContentDescription("Play").performClick()
+        // Straight to the model: the test clock never settles while the playhead is moving.
+        rule.runOnUiThread { vm.togglePlay() }
         Thread.sleep(1500)
         rule.runOnUiThread { vm.syncPosition() }
         Log.i("AT", "after 1.5 s playing=${vm.playing} position=${vm.position}")
         assertTrue("playhead did not move: ${vm.position}", vm.position > 0.4)
-        rule.onNodeWithContentDescription("Pause").performClick()
+        rule.runOnUiThread { vm.togglePlay() }
         rule.waitUntil(3_000) { !vm.playing }
+        rule.onNodeWithContentDescription("Play").assertExists()
     }
 
     @Test
@@ -272,6 +274,7 @@ class ScreensTest {
         Thread.sleep(700)
         val services = device.executeShellCommand("dumpsys activity services com.z3rotheone.audiotoolz")
         Log.i("AT", "foreground=" + services.contains("isForeground=true"))
+        Log.i("AT", "services: " + services.take(1500))
         shot("70-saving")
         rule.runOnUiThread { vm.cancelWork() }
         Thread.sleep(1500)

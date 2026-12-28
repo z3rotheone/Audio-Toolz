@@ -13,9 +13,15 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Feeds the phone's own encoder and hands finished packets to the subclass. */
-abstract class CodecSink(format: MediaFormat, private val rate: Int, private val mono: Boolean) : AudioSink {
+abstract class CodecSink(
+    format: MediaFormat,
+    private val rate: Int,
+    private val mono: Boolean,
+    preferred: String? = null
+) : AudioSink {
     protected val codec: MediaCodec =
-        MediaCodec.createEncoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+        preferred?.let { runCatching { MediaCodec.createByCodecName(it) }.getOrNull() }
+            ?: MediaCodec.createEncoderByType(format.getString(MediaFormat.KEY_MIME)!!)
     private val fold = ChannelFold(mono)
     private val info = MediaCodec.BufferInfo()
     private var ended = false
@@ -109,10 +115,12 @@ class AacSink(file: File, rate: Int, mono: Boolean, kbps: Int) : CodecSink(
         setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
         setInteger(MediaFormat.KEY_BIT_RATE, (if (mono) kbps / 2 else kbps) * 1000)
         setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1 shl 15)
-    }, rate, mono
+    }, rate, mono, ANDROID_AAC
 ) {
+    private val out = file
     private val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private var track = -1
+    private var packets = 0L
 
     override fun onFormat(format: MediaFormat) {
         if (track < 0) {
@@ -124,16 +132,31 @@ class AacSink(file: File, rate: Int, mono: Boolean, kbps: Int) : CodecSink(
     override fun onPacket(data: ByteBuffer, info: MediaCodec.BufferInfo) {
         if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0 || track < 0) return
         muxer.writeSampleData(track, data, info)
+        packets++
     }
 
     override fun finish() {
+        val frames = framesIn
+        // Push the last of the sound out of the encoder; it holds back this much.
+        write(FloatBuf().apply { appendSilence((DELAY + BLOCK) * 2) })
         endStream()
         muxer.stop()
+        val padding = packets * BLOCK - DELAY - frames
+        if (codec.name == ANDROID_AAC && padding >= 0) {
+            GaplessTag.write(out, DELAY, padding.toInt(), frames)
+        }
     }
 
     override fun close() {
         super.close()
         runCatching { muxer.release() }
+    }
+
+    private companion object {
+        /** Android's own encoder. Every phone has it, and its start-up delay is known. */
+        const val ANDROID_AAC = "c2.android.aac.encoder"
+        const val DELAY = 2048
+        const val BLOCK = 1024
     }
 }
 
