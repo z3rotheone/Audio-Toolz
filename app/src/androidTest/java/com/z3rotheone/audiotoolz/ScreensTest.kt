@@ -1,0 +1,280 @@
+package com.z3rotheone.audiotoolz
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Log
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.z3rotheone.audiotoolz.media.AudioDecoder
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** Walks through every tool the way a person would, checks the saved file, and takes pictures. */
+@RunWith(AndroidJUnit4::class)
+class ScreensTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val context = inst.targetContext
+    private val device = UiDevice.getInstance(inst)
+    private val shots = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    private val vm get() = rule.activity.vm
+
+    @Before
+    fun setUp() = rule.runOnUiThread { vm.useDefaultFolder() }
+
+    @After
+    fun tidy() {
+        rule.runOnUiThread { vm.goHome() }
+        vm.storage.recent().forEach { runCatching { context.contentResolver.delete(it.uri, null, null) } }
+    }
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        Thread.sleep(350)
+        val b = inst.uiAutomation.takeScreenshot()
+        File(shots, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun openWith(tool: Tool, uri: Uri) {
+        rule.runOnUiThread { vm.offer(uri) }
+        rule.onNodeWithText(tool.title).performScrollTo().performClick()
+        idle()
+        rule.waitUntil(20_000) { vm.file != null || vm.mergeFiles.isNotEmpty() }
+    }
+
+    private fun idle() = rule.waitUntil(60_000) { vm.busy == null }
+
+    private fun tap(text: String) = rule.onNodeWithText(text).performClick()
+    private fun reach(text: String) = rule.onNodeWithText(text).performScrollTo()
+
+    /** Presses Save, then Save again on the sheet, and returns how long each new file really is. */
+    private fun save(label: String = "Save", shotName: String? = null): List<Double> {
+        rule.onNodeWithText(label).assertIsEnabled().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("File name").fetchSemanticsNodes().isNotEmpty() }
+        if (shotName != null) shot(shotName)
+        rule.onAllNodesWithText("Save").run { get(fetchSemanticsNodes().lastIndex) }.performScrollTo().performClick()
+        rule.waitUntil(60_000) { vm.result != null || vm.message != null }
+        assertEquals(null, vm.message)
+        val files = vm.result!!.files
+        val decoder = AudioDecoder(context)
+        val lengths = files.mapIndexed { i, f ->
+            val c = decoder.decode(f.uri, File(context.cacheDir, "check$i.pcm")).clip
+            Log.i("AT", "saved ${f.name} really=${c.seconds} listed=${f.seconds} bytes=${f.bytes}")
+            c.seconds
+        }
+        return lengths
+    }
+
+    private fun checkPlayback() {
+        rule.onNodeWithContentDescription("Play").performClick()
+        Thread.sleep(1500)
+        Log.i("AT", "after 1.5 s playing=${vm.playing} position=${vm.position}")
+        assertTrue("playhead did not move: ${vm.position}", vm.position > 0.4)
+        rule.onNodeWithContentDescription("Pause").performClick()
+        rule.waitUntil(3_000) { !vm.playing }
+    }
+
+    @Test
+    fun home() {
+        shot("01-home")
+        rule.runOnUiThread { vm.offer(asset("song.mp3")) }
+        rule.onNodeWithText("Pick a tool to use on it").assertExists()
+        shot("02-home-shared-file")
+    }
+
+    @Test
+    fun trim() {
+        openWith(Tool.TRIM, asset("song.mp3"))
+        assertEquals(20.0, vm.trimEnd, 0.1)
+        rule.onNodeWithContentDescription("Waveform. Tap to move the playhead.").performTouchInput {
+            down(Offset(22.dp.toPx(), centerY)); moveBy(Offset(width * 0.25f, 0f)); up()
+        }
+        rule.waitForIdle()
+        assertTrue("start handle did not move: ${vm.trimStart}", vm.trimStart > 3)
+        rule.onNodeWithContentDescription("Waveform. Tap to move the playhead.").performTouchInput {
+            down(Offset(width - 22.dp.toPx(), centerY)); moveBy(Offset(-width * 0.2f, 0f)); up()
+        }
+        rule.waitForIdle()
+        assertTrue("end handle did not move: ${vm.trimEnd}", vm.trimEnd < 17)
+        rule.onNodeWithContentDescription("Start later").performClick()
+        checkPlayback()
+        assertTrue(vm.position >= vm.trimStart)
+        rule.runOnUiThread { vm.setFades(1f, 2f) }
+        shot("10-trim")
+        val want = vm.trimEnd - vm.trimStart
+        val got = save(shotName = "11-save-sheet").single()
+        assertEquals(want, got, 0.1)
+        shot("12-saved")
+        tap("Done")
+        reach("Cut this part out").performClick()
+        shot("13-trim-cut-out")
+        assertEquals(20.0 - want, save().single(), 0.12)
+    }
+
+    @Test
+    fun merge() {
+        openWith(Tool.MERGE, asset("song.mp3"))
+        rule.runOnUiThread { vm.load(listOf(asset("low.wav"), asset("clip.mp4"))) }
+        rule.waitUntil(30_000) { vm.mergeFiles.size == 3 && vm.busy == null }
+        assertEquals(29.0, vm.seconds, 0.2)
+        reach("Crossfade").performClick()
+        rule.waitForIdle()
+        assertEquals(29.0 - 1.5 - 2.0, vm.seconds, 0.2)
+        rule.onNodeWithContentDescription("Play").performScrollTo()
+        checkPlayback()
+        shot("20-merge")
+        val want = vm.seconds
+        assertEquals(want, save("Save as one file").single(), 0.12)
+    }
+
+    @Test
+    fun split() {
+        openWith(Tool.SPLIT, asset("gaps.mp3"))
+        rule.runOnUiThread { vm.seek(3.0) }
+        tap("Add cut here")
+        rule.runOnUiThread { vm.seek(6.0) }
+        tap("Add cut here")
+        shot("30-split-cuts")
+        val got = save("Save 3 pieces")
+        assertEquals(3, got.size)
+        got.forEach { assertEquals(3.0, it, 0.1) }
+        shot("31-split-saved")
+        tap("Done")
+        reach("At silence").performClick()
+        rule.waitForIdle()
+        assertEquals(3, vm.pieces.size)
+        shot("32-split-silence")
+        reach("Equal parts").performClick()
+        shot("33-split-parts")
+        reach("By length").performClick()
+        shot("34-split-length")
+    }
+
+    @Test
+    fun pitch() {
+        openWith(Tool.PITCH, asset("song.mp3"))
+        repeat(3) { rule.onNodeWithContentDescription("Higher").performClick() }
+        assertEquals(3f, vm.semitones)
+        checkPlayback()
+        shot("40-pitch")
+        assertEquals(20.0, save().single(), 0.12)
+    }
+
+    @Test
+    fun speed() {
+        openWith(Tool.SPEED, asset("song.mp3"))
+        tap("1.25x")
+        checkPlayback()
+        shot("41-speed")
+        assertEquals(16.0, save().single(), 0.12)
+    }
+
+    @Test
+    fun reverb() {
+        openWith(Tool.REVERB, asset("song.mp3"))
+        tap("Hall")
+        checkPlayback()
+        shot("42-reverb")
+        assertTrue(save().single() > 20.3)
+    }
+
+    @Test
+    fun noise() {
+        openWith(Tool.NOISE, asset("voice.m4a"))
+        rule.waitUntil(20_000) { vm.noiseReady }
+        checkPlayback()
+        shot("43-noise")
+        reach("I'll show you").performClick()
+        rule.waitUntil(20_000) { vm.noiseReady }
+        shot("44-noise-manual")
+        assertEquals(10.76, save().single(), 0.12)
+    }
+
+    @Test
+    fun videoToAudio() {
+        openWith(Tool.EXTRACT, asset("clip.mp4"))
+        shot("50-video")
+        assertEquals(6.0, save(shotName = "51-video-save").single(), 0.12)
+        tap("Done")
+        rule.runOnUiThread { vm.copyOriginal = true }
+        assertEquals(6.0, save().single(), 0.12)
+        assertTrue(vm.result!!.files.single().name.endsWith(".m4a"))
+    }
+
+    @Test
+    fun badVideoExplainsItself() {
+        rule.runOnUiThread { vm.offer(asset("silent.mp4")) }
+        rule.onNodeWithText(Tool.EXTRACT.title).performScrollTo().performClick()
+        rule.waitUntil(10_000) { vm.message != null }
+        rule.onNode(hasText("no sound", substring = true)).assertExists()
+        shot("52-no-sound")
+        tap("OK")
+        shot("53-empty")
+    }
+
+    /** Picks a real folder with Android's own picker, then saves into it. */
+    @Test
+    fun chooseSaveFolder() {
+        device.executeShellCommand("mkdir -p /sdcard/Music/MyTunes")
+        rule.onNodeWithText("Change").performScrollTo().performClick()
+        device.wait(Until.hasObject(By.pkg("com.google.android.documentsui")), 8_000)
+        Thread.sleep(1500)
+        fun pic(n: String) = inst.uiAutomation.takeScreenshot().let { b ->
+            File(shots, "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        pic("60-folder-picker")
+        for (step in listOf("Music", "MyTunes")) {
+            val o = device.wait(Until.findObject(By.text(step)), 5_000)
+            if (o == null) pic("6x-missing-$step")
+            assertNotNull("no $step in the picker", o)
+            o.click()
+            Thread.sleep(1200)
+        }
+        pic("61-folder-picker")
+        val use = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)use this folder"))), 5_000)
+        assertNotNull(use)
+        use.click()
+        val allow = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)allow"))), 5_000)
+        assertNotNull(allow)
+        allow.click()
+        rule.waitUntil(8_000) { vm.hasCustomFolder }
+        assertEquals("Music/MyTunes", vm.folderLabel)
+        shot("62-home-folder")
+        openWith(Tool.TRIM, asset("low.wav"))
+        assertEquals(3.0, save().single(), 0.1)
+        assertTrue(!vm.result!!.usedFallback)
+        val ls = device.executeShellCommand("ls /sdcard/Music/MyTunes")
+        Log.i("AT", "folder now holds: $ls")
+        assertTrue(ls.contains("low (trimmed).mp3"))
+        shot("63-saved-in-folder")
+        // The folder disappears: the file must still land somewhere, with an explanation.
+        device.executeShellCommand("rm -r /sdcard/Music/MyTunes")
+        tap("Done")
+        assertEquals(3.0, save().single(), 0.1)
+        assertTrue(vm.result!!.usedFallback)
+        shot("64-folder-gone")
+    }
+}
