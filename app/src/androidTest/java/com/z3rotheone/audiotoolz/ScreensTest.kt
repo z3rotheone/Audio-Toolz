@@ -12,14 +12,19 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.z3rotheone.audiotoolz.dsp.FloatBuf
 import com.z3rotheone.audiotoolz.media.AudioDecoder
+import com.z3rotheone.audiotoolz.media.WavSink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -53,7 +58,7 @@ class ScreensTest {
 
     private fun shot(name: String) {
         rule.waitForIdle()
-        Thread.sleep(350)
+        Thread.sleep(700)
         val b = inst.uiAutomation.takeScreenshot()
         File(shots, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -91,6 +96,7 @@ class ScreensTest {
     private fun checkPlayback() {
         rule.onNodeWithContentDescription("Play").performClick()
         Thread.sleep(1500)
+        rule.runOnUiThread { vm.syncPosition() }
         Log.i("AT", "after 1.5 s playing=${vm.playing} position=${vm.position}")
         assertTrue("playhead did not move: ${vm.position}", vm.position > 0.4)
         rule.onNodeWithContentDescription("Pause").performClick()
@@ -122,6 +128,12 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Start later").performClick()
         checkPlayback()
         assertTrue(vm.position >= vm.trimStart)
+        val wave = rule.onNodeWithContentDescription("Waveform. Tap to move the playhead.")
+        wave.performTouchInput {
+            pinch(Offset(centerX - 40, centerY), Offset(centerX - 300, centerY), Offset(centerX + 40, centerY), Offset(centerX + 300, centerY))
+        }
+        shot("09-trim-zoomed")
+        repeat(4) { rule.onNodeWithContentDescription("Zoom out").run { if (fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) == null) performClick() }; rule.waitForIdle() }
         rule.runOnUiThread { vm.setFades(1f, 2f) }
         shot("10-trim")
         val want = vm.trimEnd - vm.trimStart
@@ -142,7 +154,7 @@ class ScreensTest {
         assertEquals(29.0, vm.seconds, 0.2)
         reach("Crossfade").performClick()
         rule.waitForIdle()
-        assertEquals(29.0 - 1.5 - 2.0, vm.seconds, 0.2)
+        assertEquals(29.0 - 1.5 - 1.5, vm.seconds, 0.2)
         rule.onNodeWithContentDescription("Play").performScrollTo()
         checkPlayback()
         shot("20-merge")
@@ -163,13 +175,13 @@ class ScreensTest {
         got.forEach { assertEquals(3.0, it, 0.1) }
         shot("31-split-saved")
         tap("Done")
-        reach("At silence").performClick()
+        reach("Silence").performClick()
         rule.waitForIdle()
         assertEquals(3, vm.pieces.size)
         shot("32-split-silence")
-        reach("Equal parts").performClick()
+        reach("Equal").performClick()
         shot("33-split-parts")
-        reach("By length").performClick()
+        reach("Length").performClick()
         shot("34-split-length")
     }
 
@@ -194,11 +206,11 @@ class ScreensTest {
 
     @Test
     fun reverb() {
-        openWith(Tool.REVERB, asset("song.mp3"))
+        openWith(Tool.REVERB, asset("clip.mp4"))
         tap("Hall")
         checkPlayback()
         shot("42-reverb")
-        assertTrue(save().single() > 20.3)
+        assertTrue(save().single() > 6.8)
     }
 
     @Test
@@ -233,6 +245,52 @@ class ScreensTest {
         shot("52-no-sound")
         tap("OK")
         shot("53-empty")
+    }
+
+    /** A five-minute recording: how long things take, and that Cancel really stops and cleans up. */
+    @Test
+    fun longFileAndCancel() {
+        val wav = File(context.filesDir, "in/long.wav").apply { parentFile!!.mkdirs() }
+        WavSink(wav, 44100, false).use { s ->
+            val r = java.util.Random(1)
+            val b = FloatBuf()
+            for (i in 0 until 44100 * 300) {
+                val on = (i / 44100) % 4 < 3
+                val v = (if (on) Math.sin(i * 0.05).toFloat() * 0.3f else 0f) + r.nextGaussian().toFloat() * 0.01f
+                b.add(v, v)
+                if (b.frames == 8192) { s.write(b); b.clear() }
+            }
+            s.write(b)
+            s.finish()
+        }
+        var t = System.nanoTime()
+        openWith(Tool.NOISE, Uri.fromFile(wav))
+        rule.waitUntil(60_000) { vm.noiseReady }
+        Log.i("AT", "5 min: open and learn ${(System.nanoTime() - t) / 1_000_000} ms")
+        val before = vm.recent.size
+        rule.runOnUiThread { vm.save("cancel me") }
+        Thread.sleep(700)
+        val services = device.executeShellCommand("dumpsys activity services com.z3rotheone.audiotoolz")
+        Log.i("AT", "foreground=" + services.contains("isForeground=true"))
+        shot("70-saving")
+        rule.runOnUiThread { vm.cancelWork() }
+        Thread.sleep(1500)
+        assertEquals(before, vm.recent.size)
+        assertEquals(null, vm.result)
+        val left = File(context.cacheDir, "work").list()!!.toList()
+        Log.i("AT", "left in cache after cancel: $left")
+        assertTrue(left.none { it.endsWith(".mp3") })
+        t = System.nanoTime()
+        rule.runOnUiThread { vm.save("long clean") }
+        rule.waitUntil(180_000) { vm.result != null || vm.message != null }
+        Log.i("AT", "5 min: noise reduction and MP3 ${(System.nanoTime() - t) / 1_000_000} ms")
+        assertEquals(null, vm.message)
+        assertEquals(300.0, vm.result!!.files.single().seconds, 0.1)
+        rule.runOnUiThread { vm.goHome() }
+        rule.waitForIdle()
+        val rest = File(context.cacheDir, "work").list()!!.toList()
+        assertTrue("left behind: $rest", rest.isEmpty())
+        wav.delete()
     }
 
     /** Picks a real folder with Android's own picker, then saves into it. */

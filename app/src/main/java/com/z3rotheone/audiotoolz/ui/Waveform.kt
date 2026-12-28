@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -253,7 +254,8 @@ private fun DrawScope.bars(
         val inside = sel == null || ((t in sel.start..sel.end) != sel.inverted)
         val color = when {
             !inside -> Toolz.WaveIdle.copy(alpha = 0.55f)
-            cuts.isNotEmpty() && cut % 2 == 1 -> if (t <= at) Toolz.Text else Toolz.PurpleSoft.copy(alpha = 0.75f)
+            // Pieces alternate colour so you can see where one ends and the next begins.
+            cuts.isNotEmpty() -> if (cut % 2 == 0) Toolz.Purple else Toolz.PurpleSoft
             t <= at -> Toolz.PurpleSoft
             else -> Toolz.Purple
         }
@@ -281,12 +283,16 @@ private fun DrawScope.marks(
     }
     for (c in cuts) if (visible(c)) {
         val cx = x(c)
-        drawRect(Toolz.Text, Offset(cx - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
-        if (movable) drawCircle(Toolz.Text, 8.dp.toPx(), Offset(cx, 10.dp.toPx()))
+        drawLine(
+            Toolz.TextDim, Offset(cx, 0f), Offset(cx, size.height), 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+        )
+        if (movable) drawCircle(Toolz.PurpleSoft, 8.dp.toPx(), Offset(cx, 10.dp.toPx()))
     }
     if (visible(at)) {
         val px = x(at)
-        drawRect(Color.White, Offset(px - 1.dp.toPx(), 6.dp.toPx()), Size(2.dp.toPx(), size.height - 12.dp.toPx()))
+        drawRect(Color.White, Offset(px - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height - 5.dp.toPx()))
+        drawCircle(Color.White, 5.dp.toPx(), Offset(px, size.height - 5.dp.toPx()))
     }
 }
 

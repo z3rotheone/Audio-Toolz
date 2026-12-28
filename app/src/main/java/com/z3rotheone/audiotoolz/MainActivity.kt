@@ -8,9 +8,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
 import com.z3rotheone.audiotoolz.ui.App
 import com.z3rotheone.audiotoolz.ui.AudioToolzTheme
+import com.z3rotheone.audiotoolz.ui.Toolz
 
 class MainActivity : ComponentActivity() {
     val vm: AppViewModel by viewModels()
@@ -20,7 +24,12 @@ class MainActivity : ComponentActivity() {
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(dark, dark)
         if (savedInstanceState == null) accept(intent)
-        setContent { AudioToolzTheme { App(vm) } }
+        setContent {
+            AudioToolzTheme {
+                // Sets the default text colour for everything drawn on it.
+                Surface(Modifier.fillMaxSize(), color = Toolz.Bg, contentColor = Toolz.Text) { App(vm) }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

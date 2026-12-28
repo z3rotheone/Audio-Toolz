@@ -43,14 +43,14 @@ import kotlin.math.abs
 import kotlin.math.max
 
 enum class Tool(val title: String, val blurb: String) {
-    TRIM("Trim", "Keep just the part you want"),
+    TRIM("Trim", "Keep the part you want"),
     MERGE("Merge", "Join files into one"),
     SPLIT("Split", "Break one file into pieces"),
     PITCH("Pitch", "Make it higher or lower"),
     SPEED("Speed", "Slow it down or speed it up"),
     REVERB("Reverb", "Add room and echo"),
     NOISE("Noise reduction", "Clean up hiss and hum"),
-    EXTRACT("Video to audio", "Pull the sound out of a video");
+    EXTRACT("Video to audio", "Save a video's sound");
 
     /** Tools where you can flip between the original and the changed sound. */
     val canCompare: Boolean get() = this == PITCH || this == SPEED || this == REVERB || this == NOISE
@@ -67,7 +67,7 @@ class Busy(val label: String, val progress: Float)
 class SaveResult(val files: List<SavedFile>, val folder: String, val usedFallback: Boolean)
 
 enum class SplitMode(val label: String) {
-    MARKS("My cuts"), PARTS("Equal parts"), LENGTH("By length"), SILENCE("At silence")
+    MARKS("My cuts"), PARTS("Equal"), LENGTH("Length"), SILENCE("Silence")
 }
 
 enum class JoinMode(val label: String) { STRAIGHT("Back to back"), CROSSFADE("Crossfade"), GAP("Gap") }

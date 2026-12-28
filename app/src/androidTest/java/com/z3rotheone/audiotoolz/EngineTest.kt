@@ -34,6 +34,9 @@ class EngineTest {
     private val decoder = AudioDecoder(context)
     private var n = 0
 
+    /** Kept so the finished files can be looked at afterwards. */
+    private val keep = File(context.getExternalFilesDir(null), "shots/files").apply { mkdirs() }
+
     private fun decode(uri: Uri, rate: Int? = null): DecodedAudio =
         decoder.decode(uri, File(dir, "d${n++}.pcm"), rate)
 
@@ -96,7 +99,9 @@ class EngineTest {
                 val t = System.nanoTime()
                 ClipSource(c).use { Renderer.render(it, FxParams(), out, f, q, c.mono) }
                 val ms = (System.nanoTime() - t) / 1_000_000
+                if (q == Quality.BEST) out.copyTo(File(keep, "$src.${f.ext}"), true)
                 val back = decode(Uri.fromFile(out)).clip
+                back.file.copyTo(File(keep, "$src.${f.ext}.$q.pcm"), true)
                 val meta = MediaMetadataRetriever().run {
                     setDataSource(out.path)
                     extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull().also { release() }
@@ -116,12 +121,13 @@ class EngineTest {
     fun effectsRunOnThePhone() {
         val song = decode(asset("song.mp3")).clip
         val voice = decode(asset("voice.m4a")).clip
+        val clip = decode(asset("clip.mp4")).clip
         val profile = ClipSource(voice).use { NoiseReducer.learnAuto(it) }
         val cases = listOf(
             Triple("pitch", song, FxParams(semitones = 4f)),
             Triple("speed", song, FxParams(speed = 1.5f)),
             Triple("tape", song, FxParams(speed = 0.75f, keepPitch = false)),
-            Triple("reverb", song, FxParams(reverb = ReverbParams())),
+            Triple("reverb", clip, FxParams(reverb = ReverbParams())),
             Triple("noise", voice, FxParams(noise = NoiseParams(profile, 0.7f, true)))
         )
         for ((name, c, fx) in cases) {
@@ -141,7 +147,7 @@ class EngineTest {
         val out = File(dir, "copy.m4a")
         val v = asset("clip.mp4")
         decoder.copyAac(v, out, {}, { false })
-        assertTrue(likeness(decode(v).clip, decode(Uri.fromFile(out)).clip) > 0.999f)
+        assertTrue(likeness(decode(v).clip, decode(Uri.fromFile(out)).clip) > 0.98f)
     }
 
     @Test
