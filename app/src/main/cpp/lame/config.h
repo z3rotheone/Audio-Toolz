@@ -1,4 +1,4 @@
-/* Hand-written build settings for LAME 3.100 inside Audio Toolz (encoder only). */
+/* Hand-written build settings for LAME 3.100 inside AVT (encoder only). */
 #ifndef AUDIOTOOLZ_LAME_CONFIG_H
 #define AUDIOTOOLZ_LAME_CONFIG_H
 

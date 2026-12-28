@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the app and its tests on the running emulator and collects logs and screenshots.
-P=com.z3rotheone.audiotoolz
+P=com.z3rotheone.avt
 A=app/build/outputs/apk
 adb install -r $A/debug/app-debug.apk
 adb install -r $A/androidTest/debug/app-debug-androidTest.apk
@@ -37,7 +37,7 @@ adb exec-out screencap -p > out/release-1.png
 tap "Save"; sleep 2
 tap "Save"; sleep 8
 adb exec-out screencap -p > out/release-2.png
-adb shell ls -la "/sdcard/Music/Audio\ Toolz" | tee out/release-files.txt
+adb shell ls -la "/sdcard/Music/AVT" | tee out/release-files.txt
 adb logcat -d -s AndroidRuntime:E | tee out/release-crash.txt
 
 grep -q "^OK (" out/tests.txt && ! grep -q "FATAL EXCEPTION" out/release-crash.txt && grep -q "pitch +1" out/release-files.txt

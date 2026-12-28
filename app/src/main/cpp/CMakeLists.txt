@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(audiotoolz C)
+project(avt C)
 
 file(GLOB LAME_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/lame/*.c)
 

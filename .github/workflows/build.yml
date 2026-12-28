@@ -1,3 +1,6 @@
+# The version number is this workflow's run number, so it always goes up and every new
+# build installs as an update. Don't rename this file: that would restart the count.
+# The app looks for the newest release here and expects a v1.0.N tag with an .apk attached.
 name: Build APK
 
 on:
@@ -26,18 +29,18 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk Audio-Toolz.apk
+          cp app/build/outputs/apk/release/app-release.apk AVT.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Audio-Toolz
-          path: Audio-Toolz.apk
+          name: AVT
+          path: AVT.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Audio Toolz v1.0.${{ github.run_number }}
-          body: Download **Audio-Toolz.apk** below and open it on your phone to install or update.
-          files: Audio-Toolz.apk
+          name: AVT v1.0.${{ github.run_number }}
+          body: Download **AVT.apk** below and open it on your phone to install or update.
+          files: AVT.apk
           make_latest: true

@@ -1,0 +1,240 @@
+package com.z3rotheone.avt.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+/** Rounded dark gray block that groups one set of controls. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Toolz.Panel)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
+}
+
+/** Pick-one buttons that wrap onto a second line when they need to. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> Choices(options: List<T>, selected: T?, label: (T) -> String, onPick: (T) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { o ->
+            val on = o == selected
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) Toolz.Purple else Toolz.PanelHigh)
+                    .clickable(role = Role.RadioButton) { onPick(o) }
+                    .semantics { this.selected = on }
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label(o),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) Toolz.OnPurple else Toolz.Text
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SliderRow(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    readout: String,
+    steps: Int = 0,
+    onDone: (() -> Unit)? = null,
+    onChange: (Float) -> Unit
+) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(
+                readout,
+                style = MaterialTheme.typography.titleSmall.merge(Digits),
+                color = Toolz.PurpleSoft
+            )
+        }
+        ToolzSlider(value, range, title, steps, onDone, onChange)
+    }
+}
+
+@Composable
+fun ToolzSlider(
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    name: String,
+    steps: Int = 0,
+    onDone: (() -> Unit)? = null,
+    onChange: (Float) -> Unit
+) {
+    Slider(
+        value = value.coerceIn(range.start, range.endInclusive),
+        onValueChange = onChange,
+        onValueChangeFinished = onDone,
+        valueRange = range,
+        steps = steps,
+        modifier = Modifier.semantics { contentDescription = name },
+        colors = SliderDefaults.colors(
+            thumbColor = Toolz.Purple,
+            activeTrackColor = Toolz.Purple,
+            inactiveTrackColor = Toolz.PanelHigh,
+            activeTickColor = Toolz.OnPurple,
+            inactiveTickColor = Toolz.TextDim
+        )
+    )
+}
+
+@Composable
+fun SwitchRow(title: String, note: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Switch) { onChange(!on) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(end = 12.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
+        }
+        Switch(on, onCheckedChange = null)
+    }
+}
+
+/** A small round button that keeps going while it is held. */
+@Composable
+fun HoldButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onStep: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val down by touch.collectIsPressedAsState()
+    val step by rememberUpdatedState(onStep)
+    var repeated by remember { mutableStateOf(false) }
+    LaunchedEffect(down) {
+        if (down) {
+            repeated = false
+            delay(450)
+            repeated = true
+            while (true) {
+                step()
+                delay(70)
+            }
+        }
+    }
+    FilledTonalIconButton(
+        onClick = { if (!repeated) step() },
+        modifier = modifier.size(44.dp),
+        interactionSource = touch,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = Toolz.PanelHigh, contentColor = Toolz.Text
+        )
+    ) { Icon(icon, label) }
+}
+
+/** Minus, big number, plus. */
+@Composable
+fun Stepper(value: String, unit: String?, less: String, more: String, onLess: () -> Unit, onMore: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        HoldButton(Icons.Rounded.Remove, less, onStep = onLess)
+        Column(
+            Modifier.weight(1f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(value, style = MaterialTheme.typography.displaySmall.merge(Digits), color = Toolz.PurpleSoft)
+            if (unit != null) Text(
+                unit,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Toolz.TextDim,
+                textAlign = TextAlign.Center
+            )
+        }
+        HoldButton(Icons.Rounded.Add, more, onStep = onMore)
+    }
+}
+
+/** Icon on a deep purple tile. */
+@Composable
+fun IconTile(icon: ImageVector, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Toolz.PurpleDeep),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, null, Modifier.size(24.dp), tint = Toolz.PurpleSoft) }
+}
+
+@Composable
+fun NumberDot(text: String) {
+    Box(
+        Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Toolz.PurpleDeep),
+        contentAlignment = Alignment.Center
+    ) { Text(text, style = MaterialTheme.typography.labelMedium.merge(Digits), color = Toolz.PurpleSoft) }
+}

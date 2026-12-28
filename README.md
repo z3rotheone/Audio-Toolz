@@ -1,4 +1,6 @@
-# Audio Toolz
+# AVT
+
+**Audio Video Toolz**
 
 A simple Android app for everyday audio jobs, in dark gray and purple.
 
@@ -14,13 +16,19 @@ A simple Android app for everyday audio jobs, in dark gray and purple.
 | **Video to audio** | Saves the sound from a video, converted or as an exact copy. |
 
 Every tool plays a live preview before you save. Files save as MP3, M4A, WAV or FLAC to
-`Music/Audio Toolz`, or to any folder you choose. Your original files are never changed, and
-nothing leaves the phone.
+`Music/AVT`, or to any folder you choose. Your original files are never changed, and
+nothing you open leaves the phone.
 
 ## Install
 
-Open the [latest release](../../releases/latest) on your phone, download **Audio-Toolz.apk** and
-open it. Needs Android 10 or newer. New versions install over the old one.
+Open the [latest release](../../releases/latest) on your phone, download **AVT.apk** and
+open it. Needs Android 10 or newer. 
+
+## Update
+
+AVT checks this page for a newer version when you open it and shows an **Update** button on the
+home screen. You can also tap **Check for updates** at the bottom. New versions install over the old
+one and keep your settings.
 
 ## How it's built
 

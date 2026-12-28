@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "lame.h"
 
-#define FN(name) JNICALL Java_com_z3rotheone_audiotoolz_media_LameNative_##name
+#define FN(name) JNICALL Java_com_z3rotheone_avt_media_LameNative_##name
 
 JNIEXPORT jlong FN(open)(JNIEnv *env, jclass cls, jint rate, jint channels, jint kbps) {
     lame_t l = lame_init();

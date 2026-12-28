@@ -7,11 +7,11 @@ plugins {
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
-    namespace = "com.z3rotheone.audiotoolz"
+    namespace = "com.z3rotheone.avt"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.z3rotheone.audiotoolz"
+        applicationId = "com.z3rotheone.avt"
         minSdk = 29
         targetSdk = 35
         versionCode = buildNumber
