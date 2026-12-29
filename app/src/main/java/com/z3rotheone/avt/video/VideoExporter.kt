@@ -6,12 +6,14 @@ import android.content.Context
 import android.media.metrics.LogSessionId
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.SpeedProvider
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Codec
@@ -27,10 +29,10 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.z3rotheone.avt.media.AudioException
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
-import java.io.File
 
 /** Makes the finished MP4 with the phone's own video hardware. Call from the main thread. */
 class VideoExporter(private val context: Context) {

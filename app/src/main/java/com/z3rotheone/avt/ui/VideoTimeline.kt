@@ -615,7 +615,7 @@ private fun DrawScope.songLane(p: Project, q: Place, y: Float) {
     drawRoundRect(Toolz.PurpleDeep, Offset(from, y), Size(to - from, tall), CornerRadius(6.dp.toPx()))
     if (heard <= 0) return
     // Bars are pinned to times, not to the screen, so they slide along with the strip.
-    val step = 4.dp.toPx() / q.perSecond
+    val step = 4.dp.toPx().toDouble() / q.perSecond
     var n = ceil(max(0.0, q.t(0f)) / step).toLong()
     while (true) {
         val t = n * step
