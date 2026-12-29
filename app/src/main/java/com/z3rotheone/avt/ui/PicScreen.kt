@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -141,7 +140,7 @@ fun PicScreen(vm: AppViewModel, ed: PicEditor, pickers: Pickers) {
         Modifier
             .fillMaxSize()
             .background(Toolz.Bg)
-            .safeDrawingPadding()
+            .topSafe()
     ) {
         if (crop == null && !typing) {
             EditorTop({ ifSafe(vm::leaveTool) }, if (photo == null) null else ({ saving = true }))
@@ -201,6 +200,7 @@ fun PicScreen(vm: AppViewModel, ed: PicEditor, pickers: Pickers) {
                     }
                 }
             }
+            Floor(if (crop != null || typing || tool != null) Toolz.Panel else Toolz.Bg)
         }
     }
 

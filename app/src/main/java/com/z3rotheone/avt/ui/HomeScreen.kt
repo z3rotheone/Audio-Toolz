@@ -185,7 +185,7 @@ private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
         Row(
             Modifier
                 .fillMaxHeight()
-                .fillMaxWidth(0.72f)
+                .fillMaxWidth(0.68f)
                 .padding(start = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -211,11 +211,11 @@ private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
 /** The pictures on the buttons, after the three letters of the logo: a sound wave, film and a shutter. */
 private fun DrawScope.art(side: Side, ink: Color) {
     val r = (size.height * 0.36f).coerceAtMost(size.width * 0.2f)
-    val c = Offset(size.width - r * 0.98f, size.height / 2)
+    val c = Offset(size.width - r * 0.96f, size.height / 2)
     when (side) {
         Side.AUDIO -> {
             val gap = 9.dp.toPx()
-            val n = (r * 2.3f / gap).toInt()
+            val n = (r * 1.65f / gap).toInt()
             for (i in 0..n) {
                 val x = size.width - 12.dp.toPx() - i * gap
                 val at = i.toFloat() / n
@@ -252,7 +252,7 @@ private fun DrawScope.art(side: Side, ink: Color) {
             drawPath(play, ink.copy(alpha = 0.9f), style = Stroke(p * 0.32f, join = StrokeJoin.Round))
         }
         Side.PICS -> {
-            val ring = r * 0.86f
+            val ring = r * 0.8f
             val open = ring * 0.46f
             val line = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(ink.copy(alpha = 0.10f), ring, c)

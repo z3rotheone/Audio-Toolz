@@ -1,5 +1,6 @@
 package com.z3rotheone.avt.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -42,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -159,6 +166,7 @@ fun SliderRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ToolzSlider(
     value: Float,
@@ -168,8 +176,19 @@ fun ToolzSlider(
     onDone: (() -> Unit)? = null,
     onChange: (Float) -> Unit
 ) {
+    val v = value.coerceIn(range.start, range.endInclusive)
+    val main = MaterialTheme.colorScheme.primary
+    if (range.start < 0 && range.endInclusive > 0) {
+        Slider(
+            value = v, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range, steps = steps,
+            modifier = Modifier.semantics { contentDescription = name },
+            colors = SliderDefaults.colors(thumbColor = main),
+            track = { MiddleTrack((v - range.start) / (range.endInclusive - range.start), -range.start / (range.endInclusive - range.start), main) }
+        )
+        return
+    }
     Slider(
-        value = value.coerceIn(range.start, range.endInclusive),
+        value = v,
         onValueChange = onChange,
         onValueChangeFinished = onDone,
         valueRange = range,
@@ -183,6 +202,25 @@ fun ToolzSlider(
             inactiveTickColor = Toolz.TextDim
         )
     )
+}
+
+/** For sliders that go both ways: filled from zero, so it's plain which way and how far. */
+@Composable
+private fun MiddleTrack(at: Float, zero: Float, main: Color) = Canvas(
+    Modifier
+        .fillMaxWidth()
+        .height(16.dp)
+) {
+    val x = size.width * at
+    val mid = size.width * zero
+    val gap = 8.dp.toPx() // room around the thumb
+    val round = CornerRadius(size.height / 2)
+    if (x > gap) drawRoundRect(Toolz.PanelHigh, size = Size(x - gap, size.height), cornerRadius = round)
+    if (x + gap < size.width) drawRoundRect(
+        Toolz.PanelHigh, Offset(x + gap, 0f), Size(size.width - x - gap, size.height), round
+    )
+    if (x - gap > mid) drawRect(main, Offset(mid, 0f), Size(x - gap - mid, size.height))
+    if (x + gap < mid) drawRect(main, Offset(x + gap, 0f), Size(mid - x - gap, size.height))
 }
 
 @Composable
@@ -260,16 +298,16 @@ fun Stepper(value: String, unit: String?, less: String, more: String, onLess: ()
     }
 }
 
-/** Icon on a deep purple tile. */
+/** Icon on a tile in the colour of this side of the app. */
 @Composable
 fun IconTile(icon: ImageVector, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(44.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Toolz.PurpleDeep),
+            .background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, null, Modifier.size(24.dp), tint = Toolz.PurpleSoft) }
+    ) { Icon(icon, null, Modifier.size(25.dp), tint = MaterialTheme.colorScheme.onPrimary) }
 }
 
 @Composable

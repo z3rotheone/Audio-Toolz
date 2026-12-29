@@ -13,12 +13,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -215,6 +221,20 @@ private fun offset(v: Float) = if (abs(v) < 0.005f) "0" else "${if (v > 0) "+" e
 
 /** Sticks at zero, so it is easy to put a slider back in the middle. */
 private fun snap(v: Float) = if (abs(v) < 0.04f) 0f else v
+
+/** Fills in behind the navigation bar or the keyboard, in the colour of whatever is above it. */
+@Composable
+fun Floor(color: Color) = Spacer(
+    Modifier
+        .fillMaxWidth()
+        .background(color)
+        .windowInsetsBottomHeight(WindowInsets.safeDrawing)
+)
+
+/** Keeps clear of the camera and the clock, and leaves the bottom to [Floor]. */
+@Composable
+fun Modifier.topSafe(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
 
 /** Hides the clock and the navigation bar while this is on screen, and turns the phone if asked to. */
 @Composable

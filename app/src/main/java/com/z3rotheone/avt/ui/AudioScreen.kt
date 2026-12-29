@@ -173,7 +173,10 @@ private fun FolderCard(vm: AppViewModel, pickers: Pickers) {
         ) {
             Text("Save folder", style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
             Text(
-                if (vm.hasCustomFolder) vm.folderLabel else Side.entries.joinToString(", ") { Storage.defaultLabel(it) },
+                if (vm.hasCustomFolder) vm.folderLabel else Side.entries.joinToString(", ") {
+                    // An invisible joiner keeps each name in one piece when the line wraps.
+                    Storage.defaultLabel(it).replace("/", "\u2060/\u2060")
+                },
                 style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }

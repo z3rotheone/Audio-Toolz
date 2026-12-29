@@ -354,6 +354,34 @@ class VideoTest {
         rule.onNodeWithText("Change words").assertExists()
     }
 
+    /** Opens every tool once, for a look at each panel. */
+    @Test
+    fun everyPanel() {
+        open("sync.mp4", "tall.mp4", "photo.jpg")
+        ui { ed.seek(2.6); ed.split() }
+        ui { ed.seek(1.3) }
+        var n = 125
+        for (t in listOf("Trim", "Speed", "Fade", "Canvas", "Music", "Volume", "Filter", "Adjust")) {
+            tool(t)
+            shot("${n++}-panel-${t.lowercase()}")
+            rule.onNodeWithContentDescription("Done").performClick()
+            rule.waitForIdle()
+        }
+        rule.onNodeWithText("Later").performScrollTo()
+        shot("133-tools-end")
+        val order = ed.project.clips.map { it.id }
+        tool("Later")
+        assertEquals(listOf(order[1], order[0], order[2], order[3]), ed.project.clips.map { it.id })
+        tool("Copy")
+        assertEquals(5, ed.project.clips.size)
+        // The photo at the end has a length instead of a speed.
+        ui { ed.seek(ed.project.seconds - 1) }
+        tool("Trim")
+        rule.onNodeWithText("Show for").assertExists()
+        shot("134-panel-photo")
+        assertTrue(ed.current!!.photo)
+    }
+
     @Test
     fun fullScreen() {
         open("sync.mp4")

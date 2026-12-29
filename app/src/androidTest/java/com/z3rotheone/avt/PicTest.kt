@@ -225,9 +225,9 @@ class PicTest {
         shot("139-pics-text")
         rule.onNodeWithContentDescription("Done").performClick()
         val screen = onScreen(shot("140-pics-text-done"))
-        val (f, got) = save("words", PicFormat.PNG, PicSize.SMALL)
+        val (f, got) = save("words", PicFormat.PNG)
         assertTrue(f.name.endsWith(".png"))
-        assertEquals(1080, max(got.width, got.height))
+        assertEquals(900, max(got.width, got.height))
         // Yellow letters in the band where they were put, and nowhere else, on screen and in the file.
         fun yellow(b: Bitmap, from: Float, to: Float): Int {
             var n = 0
@@ -291,6 +291,15 @@ class PicTest {
         Log.i("AT", "48 MP: saved ${vm.result!!.note}, ${f.bytes} bytes in ${(System.nanoTime() - t) / 1_000_000} ms")
         val (w, h) = vm.result!!.note!!.split(" x ").map { it.toInt() }
         assertEquals("turned on its side", 6000 / 7000.0, w.toDouble() / h, 0.01)
+        ui { vm.dismissResult() }
+        rule.onNodeWithText("Save").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Save picture").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Small").performClick()
+        shot("143-pics-save-sizes")
+        rule.onNodeWithText("Save picture").performScrollTo().performClick()
+        val small = decode(wait().uri)
+        Log.i("AT", "48 MP saved small: ${small.width}x${small.height}, ${vm.result!!.files.single().bytes} bytes")
+        assertEquals(1080, max(small.width, small.height))
         file.delete()
     }
 

@@ -203,7 +203,7 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
         Modifier
             .fillMaxSize()
             .background(if (full) Color.Black else Toolz.Bg)
-            .then(if (full) Modifier else Modifier.safeDrawingPadding())
+            .then(if (full) Modifier else Modifier.topSafe())
     ) {
         if (!full && crop == null && !typing) {
             EditorTop(::leave, if (empty) null else ({ ed.pause(); saving = true }))
@@ -258,6 +258,7 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
                     )
                 }
             }
+            if (!full) Floor(if (crop != null || typing) Toolz.Panel else Toolz.Bg)
         }
     }
 
