@@ -177,7 +177,7 @@ class EngineTest {
     @Test
     fun cleansFileNames() {
         assertEquals("AC DC live", Storage.cleanName(" AC/DC: live? "))
-        assertEquals("audio", Storage.cleanName("///"))
+        assertEquals("AVT file", Storage.cleanName("///"))
         assertTrue(abs(Storage.cleanName("x".repeat(500)).length - 120) == 0)
     }
 }

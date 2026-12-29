@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -256,6 +257,45 @@ class VideoTest {
         c = ed.project.clips.single()
         assertEquals(before.clips.single().crop.left, c.crop.left, 1e-4f)
         assertEquals(before.clips.single().crop.bottom, c.crop.bottom, 1e-4f)
+    }
+
+    /** Quick swipes back and forth over several clips, as when looking for a spot in a long project. */
+    @Test
+    fun flingsAcrossClips() {
+        open("sync.mp4", "tall.mp4", "photo.jpg", "busy.mp4")
+        ui { ed.seek(0.0) }
+        val total = ed.project.seconds
+        var most = 0.0
+        repeat(6) {
+            line.performTouchInput { swipeLeft(centerX + 150.dp.toPx(), centerX - 110.dp.toPx(), 70) }
+            rule.waitForIdle()
+            most = maxOf(most, ed.position)
+        }
+        Log.i("AT", "flung to $most of $total")
+        assertTrue("flinging should get to the end: $most of $total", most > total - 0.2)
+        repeat(3) {
+            line.performTouchInput { swipeRight(centerX - 150.dp.toPx(), centerX + 110.dp.toPx(), 70) }
+            rule.waitForIdle()
+        }
+        Log.i("AT", "and back to ${ed.position}")
+        assertTrue("${ed.position}", ed.position < most - 3)
+        // Nothing got trimmed or moved, and the player still shows and plays the right thing.
+        assertEquals(total, ed.project.seconds, 1e-6)
+        assertTrue(!ed.canUndo)
+        for (t in listOf(2.6, 9.5, 13.0, 18.0)) {
+            ui { ed.seek(t) }
+            Thread.sleep(900)
+            assertPicture("at $t s, clip ${ed.index + 1}")
+        }
+        ui { ed.seek(7.0) }
+        rule.runOnUiThread { ed.togglePlay() }
+        Thread.sleep(3000)
+        rule.runOnUiThread { ed.tick(); ed.togglePlay() }
+        Log.i("AT", "played over a cut to ${ed.position}, clip ${ed.index + 1}")
+        assertTrue("${ed.position}", ed.position > 8.2)
+        rule.waitUntil(5_000) { !ed.playing }
+        shot("127-after-flings")
+        assertEquals(null, vm.message)
     }
 
     /** Phones store upright video lying down with a note to turn it, and photos often the same. */

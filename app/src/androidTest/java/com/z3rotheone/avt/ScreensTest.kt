@@ -147,6 +147,7 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitUntil(3_000) { vm.tool == null }
         assertEquals(Page.AUDIO, vm.page)
+        rule.waitForIdle() // the test clock only draws the new page when asked
         device.pressBack()
         rule.waitUntil(3_000) { vm.page == Page.HOME }
     }
