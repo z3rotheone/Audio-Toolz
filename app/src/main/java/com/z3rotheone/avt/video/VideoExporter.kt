@@ -94,6 +94,7 @@ class VideoExporter(private val context: Context) {
                     2 -> "One of the clips couldn't be opened. It may have been moved or deleted."
                     3 -> "Your phone couldn't read one of the clips. It may be damaged."
                     4 -> "Your phone couldn't make a video this size. Try a lower resolution or FPS."
+                    7 -> "The video couldn't be written. Your phone may be low on space."
                     else -> "The video couldn't be finished (${e.errorCodeName.removePrefix("ERROR_CODE_").lowercase()})."
                 }
             )

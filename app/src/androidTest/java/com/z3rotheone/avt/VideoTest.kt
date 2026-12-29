@@ -96,6 +96,7 @@ class VideoTest {
         ui { vm.offer(asset(names[0])) }
         rule.onNodeWithText(Tool.VIDEO.title).performScrollTo().performClick()
         rule.waitUntil(20_000) { vm.busy == null && vm.editor?.project?.clips?.size == 1 }
+        rule.waitForIdle() // the test clock only draws the screen when asked
         if (names.size > 1) {
             ui { ed.add(names.drop(1).map { asset(it) }) }
             rule.waitUntil(20_000) { vm.busy == null && ed.project.clips.size == names.size }
@@ -333,8 +334,10 @@ class VideoTest {
             Log.i("AT", "from the gallery: ${ed.project.clips}")
             assertEquals(null, vm.message)
             assertEquals(4.0, ed.project.seconds, 0.1)
+            rule.waitForIdle()
             Thread.sleep(1500)
             shot("108-gallery-open")
+            assertPicture("from the gallery")
             val (_, m) = save("from gallery", SizeCap.MB10)
             assertTrue(m.bytes <= 10_000_000)
         } finally {

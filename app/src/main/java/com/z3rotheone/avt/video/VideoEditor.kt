@@ -18,6 +18,7 @@ import com.z3rotheone.avt.media.AudioDecoder
 import com.z3rotheone.avt.media.AudioException
 import com.z3rotheone.avt.media.Storage
 import com.z3rotheone.avt.media.WavSink
+import com.z3rotheone.avt.ui.fileSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -381,6 +382,12 @@ class VideoEditor(private val vm: AppViewModel) {
         preview.pause()
         vm.work("Getting ready…") { cancelled ->
             val name = Storage.cleanName(rawName)
+            // Room for the soundtrack, the finished video, and the copy that goes in your folder.
+            val need = (if (p.hasSound) p.seconds * VideoMix.RATE * 4 else 0.0) + chosen.bytes(p.seconds) * 2.1
+            if (need > app.cacheDir.usableSpace) throw AudioException(
+                "Not enough free space. This needs about ${fileSize(need.toLong())} " +
+                    "while it works. Free some up, or pick a smaller size."
+            )
             val sound = if (p.hasSound) {
                 vm.newWorkFile("wav").also { mixTo(it, p, vm.progress("Mixing the sound"), cancelled) }
             } else null

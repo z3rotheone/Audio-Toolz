@@ -43,6 +43,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     /** The screen area is ready to draw on. Decoders started before that can stay black. */
     private var screen = false
     private var waiting = false
+    private var blind = false // started without one
     private val main = Handler(Looper.getMainLooper())
 
     /** What the person asked for, whether or not the first frame is ready yet. */
@@ -64,7 +65,10 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
 
             override fun onSurfaceSizeChanged(width: Int, height: Int) {
                 screen = width > 0 && height > 0
-                if (screen) prepareIfWaiting()
+                if (!screen) return
+                // Moving a running decoder onto the screen is shaky on some phones; starting
+                // again with the screen in place always works.
+                if (blind) load(project, position) else prepareIfWaiting()
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onChange()
@@ -97,6 +101,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     private fun prepareIfWaiting() {
         if (!waiting) return
         waiting = false
+        blind = !screen
         player.prepare()
     }
 
