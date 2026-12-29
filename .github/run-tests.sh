@@ -40,6 +40,23 @@ tap "Save"; sleep 2
 tap "Save"; sleep 8
 adb exec-out screencap -p > out/release-2.png
 adb shell ls -la /sdcard/Music/AVT | tee out/release-files.txt
+
+# And a video, squeezed under 10 MB.
+adb push app/src/androidTest/assets/sync.mp4 /sdcard/Movies/sync.mp4
+adb shell content call --method scan_volume --uri content://media --arg external_primary
+sleep 3
+VID=$(adb shell content query --uri content://media/external/video/media --projection _id --where "\"_display_name='sync.mp4'\"" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
+echo "video id $VID"
+adb shell am start -W -a android.intent.action.VIEW -t video/mp4 -d content://media/external/video/media/$VID --grant-read-uri-permission -n $P/.MainActivity
+sleep 4
+adb shell input swipe 500 1800 500 1000; sleep 2
+tap "Video editor"; sleep 7
+adb exec-out screencap -p > out/release-3.png
+tap "Save"; sleep 3
+tap "10 MB"; sleep 2
+tap "Save video"; sleep 30
+adb exec-out screencap -p > out/release-4.png
+adb shell ls -la /sdcard/Movies/AVT | tee out/release-videos.txt
 adb logcat -d -s AndroidRuntime:E | tee out/release-crash.txt
 
-grep -q "^OK (" out/tests.txt && ! grep -q "FATAL EXCEPTION" out/release-crash.txt && grep -q "pitch +1" out/release-files.txt
+grep -q "^OK (" out/tests.txt && ! grep -q "FATAL EXCEPTION" out/release-crash.txt && grep -q "pitch +1" out/release-files.txt && grep -q "sync (edited)" out/release-videos.txt
