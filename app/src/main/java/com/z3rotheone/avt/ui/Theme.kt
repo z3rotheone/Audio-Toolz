@@ -36,12 +36,6 @@ object Toolz {
         0f to Color(0xFF7A0C18), 0.24f to Color(0xFF45070F), 0.6f to Color(0xFF15080A), 1f to Color(0xFF070405)
     )
 
-    // The audio tools are purple.
-    val Purple = Color(0xFFA974FF)
-    val PurpleDeep = Color(0xFF4A2F7A)
-    val PurpleSoft = Color(0xFFD9C6FF)
-    val OnPurple = Color(0xFF1D0B3A)
-
     val Text = Color(0xFFF8F2F3)
     val TextDim = Color(0xFFBBABAE)
     val WaveIdle = Color(0xFF5E5058)
@@ -51,25 +45,20 @@ object Toolz {
 /** One side's own colour, for its tools, sliders and picked choices. [fill] is the same as a gradient. */
 class Tint(val main: Color, val on: Color, val soft: Color, val deep: Color, val fill: Brush)
 
-private val audio = Tint(
-    Toolz.Purple, Toolz.OnPurple, Toolz.PurpleSoft, Toolz.PurpleDeep,
-    Brush.linearGradient(listOf(Color(0xFFBF93FF), Color(0xFF8A56F0)))
-)
-private val video = Tint(
+private val white = Tint(
     Color.White, Color(0xFF1A1315), Color.White, Color(0xFF4B4549),
     Brush.linearGradient(listOf(Color.White, Color(0xFFC9C1C4)))
 )
-private val pics = Tint(
+private val red = Tint(
     Toolz.Red, Toolz.OnRed, Toolz.RedSoft, Toolz.RedDeep,
     Brush.linearGradient(listOf(Color(0xFFFF7078), Color(0xFFD92430)))
 )
 
-/** Audio tools are purple, video tools are white, and picture tools are the red of the app. */
+/** Video tools are white. Audio and picture tools are the red of the app. */
 val Side.tint: Tint
     get() = when (this) {
-        Side.AUDIO -> audio
-        Side.VIDEO -> video
-        Side.PICS -> pics
+        Side.VIDEO -> white
+        Side.AUDIO, Side.PICS -> red
     }
 
 private val scheme = darkColorScheme(

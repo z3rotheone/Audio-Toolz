@@ -62,7 +62,7 @@ class Selection(
 private enum class Touch { WAIT, HANDLE, SCRUB, ZOOM, DONE }
 
 /**
- * The waveform. Tap or drag to move the playhead, drag the purple handles to select,
+ * The waveform. Tap or drag to move the playhead, drag the red handles to select,
  * pinch (or use the buttons) to zoom.
  */
 @Composable
@@ -255,9 +255,9 @@ private fun DrawScope.bars(
         val color = when {
             !inside -> Toolz.WaveIdle.copy(alpha = 0.55f)
             // Pieces alternate colour so you can see where one ends and the next begins.
-            cuts.isNotEmpty() -> if (cut % 2 == 0) Toolz.Purple else Toolz.PurpleSoft
-            t <= at -> Toolz.PurpleSoft
-            else -> Toolz.Purple
+            cuts.isNotEmpty() -> if (cut % 2 == 0) Toolz.Red else Toolz.RedSoft
+            t <= at -> Toolz.RedSoft
+            else -> Toolz.Red
         }
         val x = pad + (i + 0.5f) * w / n - wide / 2
         drawRoundRect(color, Offset(x, mid - h), Size(wide, h * 2), round)
@@ -287,7 +287,7 @@ private fun DrawScope.marks(
             Toolz.TextDim, Offset(cx, 0f), Offset(cx, size.height), 2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
         )
-        if (movable) drawCircle(Toolz.PurpleSoft, 8.dp.toPx(), Offset(cx, 10.dp.toPx()))
+        if (movable) drawCircle(Toolz.RedSoft, 8.dp.toPx(), Offset(cx, 10.dp.toPx()))
     }
     if (visible(at)) {
         val px = x(at)
@@ -301,13 +301,13 @@ private fun DrawScope.handle(x: Float, left: Boolean) {
     val tabW = 16.dp.toPx()
     val tabH = 44.dp.toPx()
     val r = CornerRadius(7.dp.toPx(), 7.dp.toPx())
-    drawRect(Toolz.Purple, Offset(x - bar / 2, 0f), Size(bar, size.height))
+    drawRect(Toolz.Red, Offset(x - bar / 2, 0f), Size(bar, size.height))
     val tx = if (left) x - tabW + bar / 2 else x - bar / 2
-    drawRoundRect(Toolz.Purple, Offset(tx, (size.height - tabH) / 2), Size(tabW, tabH), r)
+    drawRoundRect(Toolz.Red, Offset(tx, (size.height - tabH) / 2), Size(tabW, tabH), r)
     val gx = tx + tabW / 2
     for (d in intArrayOf(-1, 1)) {
         drawRect(
-            Toolz.OnPurple,
+            Toolz.OnRed,
             Offset(gx + d * 2.5.dp.toPx() - 0.75.dp.toPx(), size.height / 2 - 8.dp.toPx()),
             Size(1.5.dp.toPx(), 16.dp.toPx())
         )

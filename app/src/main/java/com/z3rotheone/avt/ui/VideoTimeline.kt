@@ -364,8 +364,7 @@ fun VideoTimeline(
                                                 }
                                                 else -> tapped = if (tapped == hit.id) 0L else hit.id
                                             }
-                                        }
-                                        else if (y < words) pickSong()
+                                        } else if (y < words) pickSong()
                                         else rowsNow.getOrNull(((y - words) / (GAP + WORDS).toPx()).toInt())
                                             ?.firstOrNull { t >= it.from && t <= (it.to ?: ed.project.seconds) }
                                             ?.let { pickWords(it.id) }
@@ -642,7 +641,7 @@ private fun DrawScope.songLane(p: Project, q: Place, y: Float) {
     if (b <= a || b < 0 || a > size.width) return
     val from = max(a, -20.0).toFloat()
     val to = min(b, size.width + 20.0).toFloat()
-    drawRoundRect(Toolz.PurpleDeep, Offset(from, y), Size(to - from, tall), CornerRadius(6.dp.toPx()))
+    drawRoundRect(Toolz.RedDeep, Offset(from, y), Size(to - from, tall), CornerRadius(6.dp.toPx()))
     if (heard <= 0) return
     // Bars are pinned to times, not to the screen, so they slide along with the strip.
     val step = 4.dp.toPx().toDouble() / q.perSecond
@@ -656,7 +655,7 @@ private fun DrawScope.songLane(p: Project, q: Place, y: Float) {
         var peak = 0f
         for (j in k..min(k + span, s.pcm.peaks.size - 1)) peak = max(peak, s.pcm.peaks.peak[j])
         val h = max(1.dp.toPx(), (peak * s.volume).pow(0.7f) * (tall / 2 - 3.dp.toPx()))
-        if (x > from + 2.dp.toPx()) drawRect(Toolz.PurpleSoft, Offset(x, y + tall / 2 - h), Size(2.dp.toPx(), h * 2))
+        if (x > from + 2.dp.toPx()) drawRect(Toolz.RedSoft, Offset(x, y + tall / 2 - h), Size(2.dp.toPx(), h * 2))
         n++
     }
 }

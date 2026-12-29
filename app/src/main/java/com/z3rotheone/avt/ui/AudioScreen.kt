@@ -122,7 +122,7 @@ fun AudioScreen(vm: AppViewModel, pickers: Pickers) = SidePage(vm, Side.AUDIO.la
             ) {
                 IconTile(t.icon, t.side)
                 Text(
-                    t.title, Modifier.padding(top = 12.dp), color = Toolz.PurpleSoft,
+                    t.title, Modifier.padding(top = 12.dp), color = Toolz.RedSoft,
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(t.blurb, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)

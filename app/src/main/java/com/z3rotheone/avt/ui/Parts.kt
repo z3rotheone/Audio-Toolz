@@ -301,7 +301,7 @@ fun Stepper(value: String, unit: String?, less: String, more: String, onLess: ()
             Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, style = MaterialTheme.typography.displaySmall.merge(Digits), color = Toolz.PurpleSoft)
+            Text(value, style = MaterialTheme.typography.displaySmall.merge(Digits), color = Toolz.RedSoft)
             if (unit != null) Text(
                 unit,
                 style = MaterialTheme.typography.bodyMedium,
@@ -331,7 +331,7 @@ fun NumberDot(text: String) {
         Modifier
             .size(28.dp)
             .clip(CircleShape)
-            .background(Toolz.PurpleDeep),
+            .background(Toolz.RedDeep),
         contentAlignment = Alignment.Center
-    ) { Text(text, style = MaterialTheme.typography.labelMedium.merge(Digits), color = Toolz.PurpleSoft) }
+    ) { Text(text, style = MaterialTheme.typography.labelMedium.merge(Digits), color = Toolz.RedSoft) }
 }

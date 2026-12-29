@@ -216,7 +216,7 @@ fun Transport(vm: AppViewModel, compare: Boolean) {
             Icon(
                 if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 if (vm.playing) "Pause" else "Play",
-                Modifier.size(36.dp), tint = Toolz.OnPurple
+                Modifier.size(36.dp), tint = Toolz.OnRed
             )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -237,13 +237,13 @@ private fun Half(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (on) Toolz.PurpleDeep else Toolz.Panel)
+            .background(if (on) Toolz.RedDeep else Toolz.Panel)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
         Text(
             text, style = MaterialTheme.typography.labelMedium,
-            color = if (on) Toolz.PurpleSoft else Toolz.TextDim
+            color = if (on) Toolz.RedSoft else Toolz.TextDim
         )
     }
 }
@@ -260,7 +260,7 @@ private fun TrimPanel(vm: AppViewModel) {
             Text("New length", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(
                 clock(vm.trimmedSeconds),
-                style = MaterialTheme.typography.titleSmall.merge(Digits), color = Toolz.PurpleSoft
+                style = MaterialTheme.typography.titleSmall.merge(Digits), color = Toolz.RedSoft
             )
         }
     }
@@ -378,7 +378,7 @@ private fun SplitPanel(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodyLarge.merge(Digits)
                 )
                 IconButton({ vm.playPiece(a, b) }) {
-                    Icon(Icons.Rounded.PlayArrow, "Play piece ${i + 1}", tint = Toolz.PurpleSoft)
+                    Icon(Icons.Rounded.PlayArrow, "Play piece ${i + 1}", tint = Toolz.RedSoft)
                 }
                 if (vm.splitMode == SplitMode.MARKS && i > 0) IconButton({ vm.removeMark(a) }) {
                     Icon(Icons.Rounded.Close, "Remove the cut at ${clock(a)}", tint = Toolz.TextDim)
@@ -464,7 +464,7 @@ private fun NoisePanel(vm: AppViewModel) {
             vm.chooseNoiseManual(it)
         }
         if (vm.noiseManual) Text(
-            "Drag the purple handles over a spot with only noise, like a pause between words.",
+            "Drag the red handles over a spot with only noise, like a pause between words.",
             style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim
         )
         if (!vm.noiseReady) Row(
