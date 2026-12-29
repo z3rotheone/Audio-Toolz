@@ -264,7 +264,8 @@ class VideoTest {
     fun flingsAcrossClips() {
         open("sync.mp4", "tall.mp4", "photo.jpg", "busy.mp4")
         ui { ed.seek(0.0) }
-        val total = ed.project.seconds
+        val before = ed.project
+        val total = before.seconds
         var most = 0.0
         repeat(6) {
             line.performTouchInput { swipeLeft(centerX + 150.dp.toPx(), centerX - 110.dp.toPx(), 70) }
@@ -280,8 +281,7 @@ class VideoTest {
         Log.i("AT", "and back to ${ed.position}")
         assertTrue("${ed.position}", ed.position < most - 3)
         // Nothing got trimmed or moved, and the player still shows and plays the right thing.
-        assertEquals(total, ed.project.seconds, 1e-6)
-        assertTrue(!ed.canUndo)
+        assertEquals(before, ed.project)
         for (t in listOf(2.6, 9.5, 13.0, 18.0)) {
             ui { ed.seek(t) }
             Thread.sleep(900)
