@@ -2,6 +2,8 @@ package com.z3rotheone.avt
 
 import android.content.ContentValues
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
 import android.media.MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO
@@ -17,9 +19,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,6 +55,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.regex.Pattern
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Edits real videos, saves them, and measures what came out. */
 @RunWith(AndroidJUnit4::class)
@@ -93,8 +100,10 @@ class VideoTest {
     }
 
     private fun open(vararg names: String) {
-        ui { vm.offer(asset(names[0])) }
-        rule.onNodeWithText(Tool.VIDEO.title).performScrollTo().performClick()
+        if (names[0].endsWith(".mp4")) {
+            ui { vm.offer(asset(names[0])) }
+            rule.onNodeWithText("Video").performClick()
+        } else ui { vm.open(Tool.VIDEO); vm.load(listOf(asset(names[0]))) }
         rule.waitUntil(20_000) { vm.busy == null && vm.editor?.project?.clips?.size == 1 }
         rule.waitForIdle() // the test clock only draws the screen when asked
         if (names.size > 1) {
@@ -132,6 +141,236 @@ class VideoTest {
 
     private fun done() = ui { vm.dismissResult() }
 
+    private val line get() = rule.onNodeWithContentDescription("Timeline. Swipe to move, pinch to zoom.")
+
+    /** Taps a tool in the row, wherever it has to scroll to. */
+    private fun tool(name: String) {
+        rule.onNodeWithText(name).performScrollTo().performClick()
+        rule.waitForIdle()
+    }
+
+    /** Slide the strip to move, fling it, pinch it, and cut where it lands. */
+    @Test
+    fun timelineSlidesAndZooms() {
+        open("sync.mp4")
+        Thread.sleep(1500)
+        shot("110-timeline")
+        val far = ed.scale
+        Log.i("AT", "zoom starts at $far dp for a second")
+        line.performTouchInput {
+            down(Offset(centerX + 60.dp.toPx(), 50.dp.toPx())); repeat(6) { moveBy(Offset(-20.dp.toPx(), 0f), 40) }
+            // Resting before letting go means no fling.
+            repeat(4) { moveBy(Offset(0f, 0.5f), 60) }; up()
+        }
+        rule.waitForIdle()
+        val slow = ed.position
+        Log.i("AT", "after sliding 120 dp: $slow")
+        assertEquals(120 / far.toDouble(), slow, 0.6)
+        line.performTouchInput { swipeLeft(centerX + 100.dp.toPx(), centerX - 60.dp.toPx(), 90) }
+        rule.waitForIdle()
+        Log.i("AT", "after a fling: ${ed.position}")
+        assertTrue("the fling should carry on: ${ed.position}", ed.position > slow + 160 / far + 0.3)
+
+        ui { ed.seek(2.6) }
+        line.performTouchInput {
+            val y = 50.dp.toPx()
+            pinch(Offset(centerX - 20, y), Offset(centerX - 420, y), Offset(centerX + 20, y), Offset(centerX + 420, y), 400)
+        }
+        rule.waitForIdle()
+        Log.i("AT", "pinched to ${ed.scale}, playhead ${ed.position}")
+        assertTrue("pinching should zoom in: ${ed.scale}", ed.scale > far * 5)
+        assertEquals("the spot under the playhead should stay put", 2.6, ed.position, 0.02)
+        Thread.sleep(2500)
+        shot("111-timeline-zoomed")
+        ui { ed.zoomBy(100f, 411f) }
+        Thread.sleep(2500)
+        shot("112-timeline-frames")
+        // This far in, a finger's width is a few hundredths of a second.
+        line.performTouchInput {
+            down(Offset(centerX + 60.dp.toPx(), 50.dp.toPx())); repeat(10) { moveBy(Offset(-5.dp.toPx(), 0f), 40) }
+            repeat(4) { moveBy(Offset(0f, 0.5f), 60) }; up()
+        }
+        rule.waitForIdle()
+        val fine = ed.position - 2.6
+        Log.i("AT", "closest zoom ${ed.scale}: 50 dp moved $fine s")
+        assertTrue("$fine", fine in 0.02..0.07)
+        val at = ed.position
+        rule.onNodeWithText("Split").performClick()
+        rule.waitForIdle()
+        assertEquals(at, ed.project.clips[0].seconds, 0.002)
+        // Tap a spot to go there.
+        ui { ed.seek(0.0); ed.zoomBy(0.0001f, 411f) }
+        Thread.sleep(500)
+        shot("113-timeline-far")
+        line.performTouchInput { click(Offset(centerX + 50.dp.toPx(), 50.dp.toPx())) }
+        rule.waitForIdle()
+        Log.i("AT", "tapped 50 dp along at ${ed.scale}: ${ed.position}")
+        assertEquals(50.0 / ed.scale, ed.position, 0.15)
+        // The very end still shows a picture.
+        ui { ed.seek(ed.project.seconds) }
+        Thread.sleep(1500)
+        shot("114-timeline-end")
+        assertPicture("at the very end")
+    }
+
+    /** The preview and the saved file both have to be exactly the part inside the crop box. */
+    @Test
+    fun cropsWhatTheBoxShows() {
+        open("sync.mp4")
+        ui { ed.seek(2.6) }
+        tool("Crop")
+        Thread.sleep(700)
+        shot("115-crop")
+        rule.onNodeWithText("1:1").performScrollTo().performClick()
+        rule.waitForIdle()
+        shot("116-crop-square")
+        rule.onNodeWithText("Free").performScrollTo().performClick()
+        val box = rule.onNodeWithContentDescription("Crop box. Drag the corners.")
+        // Pull the bottom right corner in, wherever the picture ended up on this screen.
+        box.performTouchInput {
+            val w = width - 60.dp.toPx()
+            val h = w * 9 / 16
+            val side = h / w // the square is this wide, as a part of the picture
+            down(Offset(centerX + w * side / 2, centerY + h / 2)); repeat(5) { moveBy(Offset(-w * 0.02f, -h * 0.05f)) }; up()
+        }
+        rule.waitForIdle()
+        shot("117-crop-dragged")
+        rule.onNodeWithContentDescription("Apply crop").performClick()
+        rule.waitForIdle()
+        var c = ed.project.clips.single()
+        Log.i("AT", "cropped to ${c.crop}")
+        assertTrue("${c.crop}", c.crop.left in 0.15f..0.3f && c.crop.right in 0.55f..0.72f && c.crop.bottom in 0.65f..0.85f && c.crop.top < 0.01f)
+        matches("crop")
+        tool("Rotate")
+        matches("crop turned")
+        tool("Flip")
+        matches("crop turned flipped")
+        // Opening it again shows the same box on the turned picture, and leaving it changes nothing.
+        val before = ed.project
+        tool("Crop")
+        shot("118-crop-again")
+        rule.onNodeWithContentDescription("Apply crop").performClick()
+        rule.waitForIdle()
+        c = ed.project.clips.single()
+        assertEquals(before.clips.single().crop.left, c.crop.left, 1e-4f)
+        assertEquals(before.clips.single().crop.bottom, c.crop.bottom, 1e-4f)
+    }
+
+    /** Compares the screen and a saved frame with the same part of the original, edited by hand. */
+    private fun matches(name: String) {
+        val c = ed.project.clips.single()
+        val t = 2.6
+        ui { ed.seek(t) }
+        Thread.sleep(1200)
+        val source = MediaMetadataRetriever().run {
+            setDataSource(context, c.uri)
+            getFrameAtTime((t * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!.also { release() }
+        }
+        val r = Rect(
+            (c.crop.left * source.width).roundToInt(), (c.crop.top * source.height).roundToInt(),
+            (c.crop.right * source.width).roundToInt(), (c.crop.bottom * source.height).roundToInt()
+        )
+        val m = Matrix().apply { if (c.flip) postScale(-1f, 1f); postRotate(90f * c.turns) }
+        val want = Bitmap.createBitmap(source, r.left, r.top, r.width(), r.height(), m, true)
+
+        val b = inst.uiAutomation.takeScreenshot()
+        val box = rule.onNodeWithContentDescription("Video preview").fetchSemanticsNode().boundsInWindow
+        val seen = Bitmap.createBitmap(b, box.left.toInt() + 2, box.top.toInt() + 2, box.width.toInt() - 4, box.height.toInt() - 4)
+        assertEquals("$name: shape on screen", want.width.toFloat() / want.height, box.width / box.height, 0.03f)
+        val onScreen = difference(want, seen)
+
+        val (f, size) = save(name)
+        done()
+        val shown = if (size.turn % 180 == 0) size.w to size.h else size.h to size.w
+        assertEquals("$name: shape saved", want.width.toFloat() / want.height, shown.first.toFloat() / shown.second, 0.03f)
+        val got = MediaMetadataRetriever().run {
+            setDataSource(context, f.uri)
+            getFrameAtTime((t * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!.also { release() }
+        }
+        val inFile = difference(want, got)
+        Log.i("AT", "$name: ${want.width}x${want.height}, saved $shown, off by $onScreen on screen and $inFile in the file (of 255)")
+        for ((n, p) in listOf("want" to want, "seen" to seen, "got" to got)) {
+            File(shots, "match-$name-$n.png").outputStream().use { p.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        assertTrue("$name on screen is off by $onScreen", onScreen < 14)
+        assertTrue("$name in the file is off by $inFile", inFile < 14)
+    }
+
+    /** Average difference in colour, compared small so that only the picture counts and not the noise. */
+    private fun difference(a: Bitmap, b: Bitmap): Double {
+        fun small(x: Bitmap) = Bitmap.createScaledBitmap(x.copy(Bitmap.Config.ARGB_8888, false), 24, 24, true)
+        val p = small(a)
+        val q = small(b)
+        var sum = 0L
+        for (x in 0 until 24) for (y in 0 until 24) {
+            val i = p.getPixel(x, y)
+            val j = q.getPixel(x, y)
+            for (s in intArrayOf(0, 8, 16)) sum += abs((i shr s and 255) - (j shr s and 255))
+        }
+        return sum / (24.0 * 24 * 3)
+    }
+
+    /** Add text gives an empty box to type in. Nothing to delete first, and nothing left behind. */
+    @Test
+    fun textStartsEmpty() {
+        open("sync.mp4")
+        ui { ed.seek(2.6) }
+        tool("Text")
+        assertEquals("", ed.caption!!.text)
+        rule.onNodeWithText("Your text").assertDoesNotExist()
+        Thread.sleep(1200)
+        shot("119-text-typing")
+        rule.onNodeWithContentDescription("Done typing").performClick()
+        rule.waitForIdle()
+        assertEquals("an empty box should not stay", 0, ed.project.captions.size)
+        assertTrue("and should leave nothing to undo", !ed.canUndo)
+
+        tool("Text")
+        rule.onNodeWithContentDescription("Words").performTextInput("First line")
+        Thread.sleep(600)
+        shot("120-text-typed")
+        rule.onNodeWithContentDescription("Done typing").performClick()
+        rule.waitForIdle()
+        shot("121-text-panel")
+        assertEquals("First line", ed.project.captions.single().text)
+        rule.onNodeWithText("Add text").performClick()
+        rule.waitForIdle()
+        assertEquals("", ed.caption!!.text)
+        rule.onNodeWithContentDescription("Words").performTextInput("Second")
+        rule.onNodeWithContentDescription("Done typing").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("First line", "Second"), ed.project.captions.map { it.text })
+        assertTrue("the second should not cover the first", abs(ed.project.captions[0].y - ed.project.captions[1].y) > 0.08f)
+        shot("122-text-two")
+        ui { ed.undo() }
+        assertEquals("one undo takes back the box and its words", 1, ed.project.captions.size)
+        rule.onNodeWithContentDescription("Done").performClick()
+        // Tapping words on the picture opens the text tool on them.
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Video preview").performTouchInput {
+            click(Offset(centerX, height * ed.project.captions[0].y))
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Change words").assertExists()
+    }
+
+    @Test
+    fun fullScreen() {
+        open("sync.mp4")
+        ui { ed.seek(2.6) }
+        rule.onNodeWithContentDescription("Full screen").performClick()
+        rule.waitForIdle()
+        Thread.sleep(2500)
+        shot("123-full-screen")
+        assertPicture("full screen")
+        rule.onNodeWithContentDescription("Leave full screen").performClick()
+        rule.waitForIdle()
+        Thread.sleep(2000)
+        shot("124-full-screen-left")
+        assertPicture("after full screen")
+        rule.onNodeWithText("Split").assertExists()
+    }
+
     @Test
     fun opensPlaysAndSavesInStep() {
         open("sync.mp4")
@@ -167,7 +406,7 @@ class VideoTest {
         assertEquals(3, ed.project.clips.size)
         ui { ed.seek(3.0) }
         shot("93-video-split")
-        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithText("Delete").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(5.0, ed.project.seconds, 0.05)
         ui { ed.undo() }
@@ -189,9 +428,10 @@ class VideoTest {
     @Test
     fun trimsByDraggingTheEnds() {
         open("sync.mp4")
-        val line = rule.onNodeWithContentDescription("Timeline. Tap to move the playhead.")
+        // At the start of the video its left end sits under the playhead, in the middle.
+        val y = 50.dp
         line.performTouchInput {
-            down(Offset(20.dp.toPx(), 30.dp.toPx())); moveBy(Offset(width * 0.1f, 0f)); moveBy(Offset(width * 0.1f, 0f))
+            down(Offset(centerX - 8.dp.toPx(), y.toPx())); repeat(5) { moveBy(Offset(width * 0.05f, 0f)) }
         }
         assertTrue(ed.trimming)
         shot("95-video-trimming")
@@ -199,13 +439,15 @@ class VideoTest {
         rule.waitForIdle()
         val c = ed.project.clips.single()
         Log.i("AT", "trimmed to ${c.start}..${c.end}")
-        assertTrue("start ${c.start}", c.start in 1.2..2.6)
+        assertTrue("start ${c.start}", c.start in 1.2..2.2)
+        assertEquals("the new start should be under the playhead", 0.0, ed.position, 0.05)
+        ui { ed.seek(ed.project.seconds) }
         line.performTouchInput {
-            down(Offset(width - 20.dp.toPx(), 30.dp.toPx())); moveBy(Offset(-width * 0.1f, 0f)); moveBy(Offset(-width * 0.05f, 0f)); up()
+            down(Offset(centerX + 8.dp.toPx(), y.toPx())); repeat(5) { moveBy(Offset(-width * 0.05f, 0f)) }; up()
         }
         rule.waitForIdle()
         val d = ed.project.clips.single()
-        assertTrue("end ${d.end}", d.end < 7.6)
+        assertTrue("end ${d.end}", d.end in 5.8..7.0)
         val (_, m) = save("trimmed ends")
         assertEquals(d.seconds, m.sec, 0.1)
     }
@@ -213,15 +455,22 @@ class VideoTest {
     @Test
     fun muteAndAttachAudio() {
         open("sync.mp4")
-        rule.onNodeWithText("Sound").performClick()
+        rule.onNodeWithText("Mute clip audio").performClick()
+        assertTrue(ed.project.mute)
+        rule.onNodeWithText("Unmute clip audio").performClick()
+        assertTrue(!ed.project.mute)
+        tool("Volume")
         rule.onNodeWithText("Mute the video").performClick()
         assertTrue(ed.project.mute)
+        shot("96-video-volume")
+        rule.onNodeWithContentDescription("Done").performClick()
         val (_, quiet) = save("muted")
         assertTrue("a muted video should have no sound track", !quiet.sound)
         done()
         ui { ed.attach(asset("song.mp3")) }
         rule.waitUntil(20_000) { vm.busy == null && ed.project.song != null }
-        shot("96-video-sound")
+        tool("Music")
+        shot("96-video-music")
         rule.runOnUiThread { ed.togglePlay() }
         Thread.sleep(1500)
         rule.runOnUiThread { ed.togglePlay() }
@@ -246,19 +495,26 @@ class VideoTest {
         assertEquals(listOf(60, 30, 24), Plan.rates(ed.project.facts()))
         shot("97-video-photo")
         ui { ed.trim(photo.id, 0.0, 1.5, startMoved = true) }
-        rule.onNodeWithText("Shape").performClick()
-        rule.onNodeWithText("9:16").performClick()
+        tool("Canvas")
+        rule.onNodeWithText("9:16").performScrollTo().performClick()
         rule.onNodeWithText("Fill the frame").performClick()
         ui { ed.seek(7.2) }
         shot("98-video-shape")
         assertPicture("after a photo and a tall video")
-        rule.onNodeWithText("Look").performClick()
-        rule.onNodeWithText("Warm").performClick()
+        rule.onNodeWithContentDescription("Done").performClick()
+        tool("Filter")
+        rule.onNodeWithText("Warm").performScrollTo().performClick()
+        shot("98-video-filter")
+        rule.onNodeWithContentDescription("Done").performClick()
+        tool("Adjust")
+        shot("98-video-adjust")
+        rule.onNodeWithContentDescription("Done").performClick()
         ui { ed.changeLook("b", ed.project.look.copy(brightness = 0.2f)); ed.fadeIn(true); ed.fadeOut(true); ed.fadeCuts(true) }
-        rule.onNodeWithText("Text").performClick()
-        rule.onNodeWithText("Add text").performClick()
-        ui { ed.changeCaption("words") { it.copy(text = "Hello from AVT") } }
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Hello from AVT").fetchSemanticsNodes().isNotEmpty() }
+        tool("Text")
+        rule.onNodeWithContentDescription("Words").performTextInput("Hello from AVT")
+        rule.onNodeWithContentDescription("Done typing").performClick()
+        rule.waitForIdle()
+        assertEquals("Hello from AVT", ed.caption!!.text)
         rule.onNodeWithContentDescription("Video preview").performTouchInput {
             down(Offset(centerX, height * 0.82f)); moveBy(Offset(0f, -height * 0.15f)); moveBy(Offset(0f, -height * 0.15f)); up()
         }
@@ -318,7 +574,7 @@ class VideoTest {
         inst.context.assets.open("tall.mp4").use { i -> r.openOutputStream(item)!!.use { i.copyTo(it) } }
         try {
             Thread.sleep(1500)
-            rule.onNodeWithText(Tool.VIDEO.title).performScrollTo().performClick()
+            rule.onNodeWithText("Video").performClick()
             val device = UiDevice.getInstance(inst)
             val pick = device.wait(Until.findObject(By.descContains("ideo taken")), 15_000)
             Thread.sleep(1000)
@@ -409,8 +665,7 @@ class VideoTest {
 
     @Test
     fun notAVideo() {
-        ui { vm.offer(asset("song.mp3")) }
-        rule.onNodeWithText(Tool.VIDEO.title).performScrollTo().performClick()
+        ui { vm.open(Tool.VIDEO); vm.load(listOf(asset("song.mp3"))) }
         rule.waitUntil(10_000) { vm.message != null }
         assertEquals("There's no video in this file.", vm.message)
         shot("104-video-empty")

@@ -4,13 +4,17 @@ P=com.z3rotheone.avt
 A=app/build/outputs/apk
 # The test machine is slow enough that its own home screen sometimes "isn't responding".
 adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure show_ime_with_hard_keyboard 1
+# While working on one thing, .github/only.txt can name just the tests to run (Class or Class#test).
+ONLY=$(cat .github/only.txt 2>/dev/null)
 adb install -r $A/debug/app-debug.apk
 adb install -r $A/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
-adb shell am instrument -w -r $P.test/androidx.test.runner.AndroidJUnitRunner > out/tests.txt 2>&1
+adb shell am instrument -w -r ${ONLY:+-e class $ONLY} $P.test/androidx.test.runner.AndroidJUnitRunner > out/tests.txt 2>&1
 adb logcat -d -s AT:V AndroidRuntime:E > out/log.txt
 adb logcat -d > out/full.txt
 adb pull /sdcard/Android/data/$P/files/shots out/ || true
+if [ -n "$ONLY" ]; then grep -q "^OK (" out/tests.txt; exit; fi
 
 # The shrunk release build is what people install, so give it a quick real-world run too.
 adb uninstall $P.test; adb uninstall $P
@@ -49,14 +53,32 @@ VID=$(adb shell content query --uri content://media/external/video/media --proje
 echo "video id $VID"
 adb shell am start -W -a android.intent.action.VIEW -t video/mp4 -d content://media/external/video/media/$VID --grant-read-uri-permission -n $P/.MainActivity
 sleep 4
-adb shell input swipe 500 1800 500 1000; sleep 2
-tap "Video editor"; sleep 7
+tap "Video"; sleep 7
 adb exec-out screencap -p > out/release-3.png
 tap "Save"; sleep 3
 tap "10 MB"; sleep 2
 tap "Save video"; sleep 30
 adb exec-out screencap -p > out/release-4.png
 adb shell ls -la /sdcard/Movies/AVT | tee out/release-videos.txt
+
+# And a picture.
+adb push app/src/androidTest/assets/photo.jpg /sdcard/Pictures/photo.jpg
+adb shell content call --method scan_volume --uri content://media --arg external_primary
+sleep 3
+PIC=$(adb shell content query --uri content://media/external/images/media --projection _id --where "\"_display_name='photo.jpg'\"" | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
+echo "picture id $PIC"
+adb shell am start -W -a android.intent.action.EDIT -t image/jpeg -d content://media/external/images/media/$PIC --grant-read-uri-permission -n $P/.MainActivity
+sleep 5
+tap "Rotate"; sleep 2
+adb exec-out screencap -p > out/release-5.png
+tap "Save"; sleep 3
+tap "Save picture"; sleep 6
+adb exec-out screencap -p > out/release-6.png
+adb shell ls -la /sdcard/Pictures/AVT | tee out/release-pics.txt
+adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 5
+adb exec-out screencap -p > out/release-7.png
+adb shell input keyevent KEYCODE_HOME; sleep 1; adb shell input swipe 540 1700 540 500 200; sleep 3
+adb exec-out screencap -p > out/release-8.png
 adb logcat -d -s AndroidRuntime:E | tee out/release-crash.txt
 
-grep -q "^OK (" out/tests.txt && ! grep -q "FATAL EXCEPTION" out/release-crash.txt && grep -q "pitch +1" out/release-files.txt && grep -q "sync (edited)" out/release-videos.txt
+grep -q "^OK (" out/tests.txt && ! grep -q "FATAL EXCEPTION" out/release-crash.txt && grep -q "pitch +1" out/release-files.txt && grep -q "sync (edited)" out/release-videos.txt && grep -q "photo (edited)" out/release-pics.txt

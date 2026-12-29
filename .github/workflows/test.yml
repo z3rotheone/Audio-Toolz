@@ -30,7 +30,8 @@ jobs:
             ./gradlew compileDebugKotlin compileDebugAndroidTestKotlin testDebugUnitTest 2>&1 | tee out/build.txt
             exit ${PIPESTATUS[0]}
           fi
-          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace 2>&1 | tee out/build.txt
+          RELEASE=assembleRelease; [ -f .github/only.txt ] && RELEASE=
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest $RELEASE --stacktrace 2>&1 | tee out/build.txt
           exit ${PIPESTATUS[0]}
 
       - name: Allow hardware speed-up

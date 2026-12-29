@@ -66,6 +66,9 @@ class ScreensTest {
 
     private fun openWith(tool: Tool, uri: Uri) {
         rule.runOnUiThread { vm.offer(uri) }
+        rule.waitForIdle()
+        // A video waits on the home screen, because it could go either way.
+        if (vm.page == Page.HOME) tap("Audio")
         rule.onNodeWithText(tool.title).performScrollTo().performClick()
         idle()
         rule.waitUntil(20_000) { vm.file != null || vm.mergeFiles.isNotEmpty() }
@@ -109,10 +112,43 @@ class ScreensTest {
 
     @Test
     fun home() {
+        for (s in Side.entries) rule.onNodeWithText(s.label).assertExists()
+        rule.onNodeWithContentDescription("AVT").assertExists()
         shot("01-home")
+        tap("Audio")
+        for (t in Tool.entries) if (t.side == Side.AUDIO) rule.onNodeWithText(t.title).assertExists()
+        shot("02-audio")
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitForIdle()
+        assertEquals(Page.HOME, vm.page)
+        tap("Saved files")
+        shot("03-saved-files")
+        device.pressBack()
+        rule.waitUntil(3_000) { vm.page == Page.HOME }
+        // A sound goes straight to the audio tools, a video asks which side, a picture opens.
         rule.runOnUiThread { vm.offer(asset("song.mp3")) }
         rule.onNodeWithText("Pick a tool to use on it").assertExists()
-        shot("02-home-shared-file")
+        shot("04-shared-song")
+        rule.runOnUiThread { vm.offer(asset("clip.mp4")) }
+        rule.onNodeWithText("clip.mp4").assertExists()
+        shot("05-shared-video")
+        rule.runOnUiThread { vm.offer(asset("photo.jpg")) }
+        rule.waitUntil(10_000) { vm.pics?.photo != null }
+        assertEquals(Tool.PICS, vm.tool)
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitUntil(3_000) { vm.tool == null }
+        assertEquals(Page.HOME, vm.page)
+        assertEquals(null, vm.incoming)
+    }
+
+    @Test
+    fun backGoesToWhereYouCameFrom() {
+        openWith(Tool.TRIM, asset("low.wav"))
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.waitUntil(3_000) { vm.tool == null }
+        assertEquals(Page.AUDIO, vm.page)
+        device.pressBack()
+        rule.waitUntil(3_000) { vm.page == Page.HOME }
     }
 
     @Test
@@ -302,6 +338,7 @@ class ScreensTest {
     @Test
     fun badVideoExplainsItself() {
         rule.runOnUiThread { vm.offer(asset("silent.mp4")) }
+        tap("Audio")
         rule.onNodeWithText(Tool.EXTRACT.title).performScrollTo().performClick()
         rule.waitUntil(10_000) { vm.message != null }
         rule.onNode(hasText("no sound", substring = true)).assertExists()
@@ -360,7 +397,8 @@ class ScreensTest {
     @Test
     fun chooseSaveFolder() {
         device.executeShellCommand("mkdir -p /sdcard/Music/MyTunes")
-        rule.onNodeWithText("Change").performScrollTo().performClick()
+        tap("Saved files")
+        tap("Change")
         device.wait(Until.hasObject(By.pkg("com.google.android.documentsui")), 8_000)
         Thread.sleep(1500)
         fun pic(n: String) = inst.uiAutomation.takeScreenshot().let { b ->

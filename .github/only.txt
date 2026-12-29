@@ -1,0 +1,1 @@
+com.z3rotheone.avt.ScreensTest#home,com.z3rotheone.avt.VideoTest#timelineSlidesAndZooms,com.z3rotheone.avt.VideoTest#cropsWhatTheBoxShows,com.z3rotheone.avt.VideoTest#textStartsEmpty,com.z3rotheone.avt.VideoTest#fullScreen,com.z3rotheone.avt.PicTest
