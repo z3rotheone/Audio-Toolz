@@ -7,11 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,99 +16,175 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.DataArray
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Gradient
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoFilter
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Rotate90DegreesCw
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.z3rotheone.avt.AppViewModel
 import com.z3rotheone.avt.Tool
-import com.z3rotheone.avt.video.CaptionPainter
+import com.z3rotheone.avt.video.Clip
+import com.z3rotheone.avt.video.Crop
 import com.z3rotheone.avt.video.VideoEditor
+import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
-enum class VideoTab(val label: String, val icon: ImageVector) {
-    CLIP("Clip", Icons.Rounded.ContentCut),
-    SOUND("Sound", Icons.AutoMirrored.Rounded.VolumeUp),
-    SHAPE("Shape", Icons.Rounded.AspectRatio),
-    LOOK("Look", Icons.Rounded.Palette),
-    TEXT("Text", Icons.Rounded.TextFields)
+private enum class VideoTool(val label: String, val icon: ImageVector) {
+    SPLIT("Split", Icons.Rounded.ContentCut),
+    TRIM("Trim", Icons.Rounded.DataArray),
+    CROP("Crop", Icons.Rounded.Crop),
+    TEXT("Text", Icons.Rounded.TextFields),
+    MUSIC("Music", Icons.Rounded.MusicNote),
+    VOLUME("Volume", Icons.AutoMirrored.Rounded.VolumeUp),
+    SPEED("Speed", Icons.Rounded.Speed),
+    FILTER("Filter", Icons.Rounded.PhotoFilter),
+    ADJUST("Adjust", Icons.Rounded.Tune),
+    FADE("Fade", Icons.Rounded.Gradient),
+    CANVAS("Canvas", Icons.Rounded.AspectRatio),
+    ROTATE("Rotate", Icons.Rounded.Rotate90DegreesCw),
+    FLIP("Flip", Icons.Rounded.Flip),
+    COPY("Copy", Icons.Rounded.ContentCopy),
+    DELETE("Delete", Icons.Rounded.Delete),
+    EARLIER("Earlier", Icons.AutoMirrored.Rounded.ArrowBack),
+    LATER("Later", Icons.AutoMirrored.Rounded.ArrowForward)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The picture on top, the tools under it, and the timeline along the bottom. */
 @Composable
 fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
-    var tab by remember(ed) { mutableStateOf(VideoTab.CLIP) }
+    var tool by remember(ed) { mutableStateOf<VideoTool?>(null) }
+    var crop by remember(ed) { mutableStateOf<CropState?>(null) }
+    var typing by remember(ed) { mutableStateOf(false) }
+    var full by remember(ed) { mutableStateOf(false) }
     var saving by remember(ed) { mutableStateOf(false) }
     var leaving by remember(ed) { mutableStateOf(false) }
     val empty = ed.project.clips.isEmpty()
-    val leave: () -> Unit = {
-        if (ed.unsaved) {
-            leaving = true
-        } else {
-            vm.goHome()
+
+    fun closeTool() {
+        ed.dropBlanks()
+        tool = null
+    }
+
+    fun endTyping() {
+        typing = false
+        ed.dropBlanks()
+        if (ed.captions.isEmpty()) tool = null
+    }
+
+    fun leave() {
+        if (ed.unsaved) leaving = true else vm.leaveTool()
+    }
+
+    fun openWords(id: Long) {
+        ed.pause()
+        ed.selectCaption(id)
+        tool = VideoTool.TEXT
+    }
+
+    fun pick(t: VideoTool) {
+        when (t) {
+            VideoTool.SPLIT -> ed.split()
+            VideoTool.ROTATE -> ed.turn()
+            VideoTool.FLIP -> ed.flip()
+            VideoTool.COPY -> ed.duplicate()
+            VideoTool.DELETE -> ed.delete()
+            VideoTool.EARLIER -> ed.move(-1)
+            VideoTool.LATER -> ed.move(1)
+            VideoTool.CROP -> ed.current?.let { c ->
+                ed.pause()
+                val shape = if (c.turns % 2 == 0) c.width.toFloat() / c.height else c.height.toFloat() / c.width
+                crop = CropState(c.crop.seen(c.turns, c.flip), shape)
+            }
+            VideoTool.TEXT -> {
+                ed.pause()
+                tool = t
+                if (ed.captions.isEmpty()) {
+                    // Nothing to choose from yet, so go straight to typing.
+                    ed.addCaption()
+                    typing = true
+                } else if (ed.caption?.let(ed::isShowing) != true) {
+                    ed.captions.lastOrNull(ed::isShowing)?.let { ed.selectCaption(it.id) }
+                }
+            }
+            else -> tool = t
         }
     }
-    BackHandler(enabled = vm.busy == null, onBack = leave)
+
+    BackHandler(enabled = vm.busy == null) {
+        when {
+            full -> full = false
+            crop != null -> crop = null
+            typing -> endTyping()
+            tool != null -> closeTool()
+            else -> leave()
+        }
+    }
 
     LaunchedEffect(ed.playing) {
         while (ed.playing) {
@@ -121,88 +192,70 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
             ed.tick()
         }
     }
+    val view = LocalView.current
+    DisposableEffect(ed.playing) {
+        view.keepScreenOn = ed.playing
+        onDispose { view.keepScreenOn = false }
+    }
+    if (full) WholeScreen(sideways = ed.project.aspect > 1.05)
 
-    Scaffold(
-        containerColor = Toolz.Bg,
-        topBar = {
-            TopAppBar(
-                title = { Text(Tool.VIDEO.title, style = MaterialTheme.typography.titleLarge, maxLines = 1) },
-                navigationIcon = { IconButton(leave) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = {
-                    if (!empty || ed.canUndo) {
-                        IconButton(ed::undo, enabled = ed.canUndo) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
-                        IconButton(ed::redo, enabled = ed.canRedo) { Icon(Icons.AutoMirrored.Rounded.Redo, "Redo") }
-                    }
-                    if (!empty) Button(
-                        onClick = { ed.pause(); saving = true },
-                        modifier = Modifier.padding(start = 4.dp, end = 12.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text("Save") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Toolz.Bg)
-            )
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(if (full) Color.Black else Toolz.Bg)
+            .then(if (full) Modifier else Modifier.safeDrawingPadding())
+    ) {
+        if (!full && crop == null && !typing) {
+            EditorTop(::leave, if (empty) null else ({ ed.pause(); saving = true }))
         }
-    ) { pad ->
-        if (empty) {
-            Column(
-                Modifier
-                    .padding(pad)
-                    .padding(horizontal = 16.dp)
-            ) {
-                EmptyState("Pick a video to start. You can add more videos and photos to it later.", "Choose videos") {
-                    pickers.pickFor(Tool.VIDEO)
-                }
+        if (empty) Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            EmptyState("Pick a video to start. You can add more videos and photos to it later.", "Choose videos") {
+                pickers.pickFor(Tool.VIDEO)
             }
-            return@Scaffold
-        }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Stage(ed, tab)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${clock(ed.position)} / ${clock(ed.project.seconds)}", Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium.merge(Digits), color = Toolz.TextDim
+            if (ed.canUndo) TextButton(ed::undo, Modifier.padding(top = 12.dp)) { Text("Undo") }
+        } else {
+            Box(Modifier.weight(1f)) {
+                Stage(
+                    ed, tool, crop, full, onWords = ::openWords, onRetype = { typing = true },
+                    modifier = Modifier.fillMaxSize()
                 )
-                Box(
-                    Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(Toolz.Purple)
-                        .clickable(role = Role.Button, onClick = ed::togglePlay),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (ed.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        if (ed.playing) "Pause" else "Play", Modifier.size(32.dp), tint = Toolz.OnPurple
-                    )
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    FilledTonalButton({ ed.pause(); pickers.pickFor(Tool.VIDEO) }) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                        Text("Add clip", Modifier.padding(start = 6.dp))
+                if (full) FullControls(ed) { full = false }
+            }
+            val cropping = crop
+            when {
+                full -> Unit
+                cropping != null -> {
+                    val c = ed.current
+                    CropPanel(cropping, c?.let { keptSize(it, cropping.crop) }.orEmpty(), { crop = null }) {
+                        if (c != null) ed.crop(c.id, cropping.crop.stored(c.turns, c.flip))
+                        crop = null
                     }
                 }
-            }
-            VideoTimeline(ed)
-            Tabs(tab) { tab = it }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                when (tab) {
-                    VideoTab.CLIP -> ClipPanel(ed)
-                    VideoTab.SOUND -> SoundPanel(ed, pickers)
-                    VideoTab.SHAPE -> ShapePanel(ed)
-                    VideoTab.LOOK -> LookPanel(ed)
-                    VideoTab.TEXT -> TextPanel(ed)
+                typing -> TypeBar(ed, ::endTyping)
+                else -> {
+                    PlayRow(ed) { full = true }
+                    val t = tool
+                    if (t == null) VideoToolBar(ed, ::pick)
+                    else ToolPanel(t.label, ::closeTool) {
+                        when (t) {
+                            VideoTool.TRIM -> TrimPanel(ed)
+                            VideoTool.TEXT -> TextPanel(ed, { typing = true }) { CaptionTiming(ed, it) }
+                            VideoTool.MUSIC -> MusicPanel(ed, pickers)
+                            VideoTool.VOLUME -> VolumePanel(ed)
+                            VideoTool.SPEED -> SpeedPanel(ed)
+                            VideoTool.FILTER -> FilterStrip(ed.project.look, still(ed)) {
+                                ed.changeLook(null, ed.project.look.copy(style = it))
+                            }
+                            VideoTool.ADJUST -> AdjustSliders(ed.project.look, ed::changeLook)
+                            VideoTool.FADE -> FadePanel(ed)
+                            VideoTool.CANVAS -> CanvasPanel(ed)
+                            else -> Unit
+                        }
+                    }
+                    VideoTimeline(
+                        ed, onAdd = { ed.pause(); pickers.pickFor(Tool.VIDEO) },
+                        onWords = ::openWords, onSong = { tool = VideoTool.MUSIC }
+                    )
                 }
             }
         }
@@ -213,153 +266,234 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
         onDismissRequest = { leaving = false },
         title = { Text("Leave without saving?") },
         text = { Text("Your edits to this video will be lost.") },
-        confirmButton = { TextButton({ leaving = false; vm.goHome() }) { Text("Leave") } },
+        confirmButton = { TextButton({ leaving = false; vm.leaveTool() }) { Text("Leave") } },
         dismissButton = { TextButton({ leaving = false }) { Text("Keep editing") } }
     )
 }
 
-/** The picture itself, laid out exactly as it will be saved. */
+/** Size in pixels of what a crop leaves, the way round it is showing. */
+private fun keptSize(c: Clip, crop: Crop): String {
+    val w = if (c.turns % 2 == 0) c.width else c.height
+    val h = if (c.turns % 2 == 0) c.height else c.width
+    return "${(w * crop.width).roundToInt()} x ${(h * crop.height).roundToInt()}"
+}
+
+/** A picture of the current clip to show the filters on. */
 @Composable
-private fun Stage(ed: VideoEditor, tab: VideoTab) {
-    val p = ed.project
-    val c = ed.current ?: return
-    BoxWithConstraints(
+private fun still(ed: VideoEditor) = ed.current?.let { c ->
+    val into = (ed.position - ed.project.starts[ed.index]) * c.speed
+    ed.thumbs.photo(c) ?: ed.thumbs.at(c, c.start + into, 2.0)
+}
+
+@Composable
+private fun VideoToolBar(ed: VideoEditor, onPick: (VideoTool) -> Unit) {
+    val canSplit by remember(ed) { derivedStateOf { ed.canSplit } }
+    val index by remember(ed) { derivedStateOf { ed.index } }
+    val last = ed.project.clips.lastIndex
+    ToolBar(VideoTool.entries.mapNotNull { t ->
+        if (last < 1 && (t == VideoTool.EARLIER || t == VideoTool.LATER)) return@mapNotNull null
+        val on = when (t) {
+            VideoTool.SPLIT -> canSplit
+            VideoTool.EARLIER -> index > 0
+            VideoTool.LATER -> index < last
+            else -> true
+        }
+        ToolItem(t.label, t.icon, on) { onPick(t) }
+    })
+}
+
+/** Undo and redo on the left, play in the middle, full screen on the right. */
+@Composable
+private fun PlayRow(ed: VideoEditor, onFull: () -> Unit) {
+    Box(
         Modifier
             .fillMaxWidth()
-            .height(STAGE),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 6.dp)
     ) {
-        val aspect = p.aspect.toFloat()
-        val w = min(constraints.maxWidth.toFloat(), constraints.maxHeight * aspect)
-        val h = w / aspect
-        val density = LocalDensity.current
-        Box(
-            with(density) { Modifier.size(w.toDp(), h.toDp()) }
-                .clip(RoundedCornerShape(6.dp))
-                .clipToBounds()
-                .background(Color.Black)
-                .semantics { contentDescription = "Video preview" }
-                .pointerInput(ed, tab) {
-                    when (tab) {
-                        VideoTab.SHAPE -> detectTransformGestures { _, pan, zoom, _ ->
-                            ed.placeClip(zoom, pan.x / size.width, pan.y / size.height)
-                        }
-                        VideoTab.TEXT -> dragWords(ed)
-                        else -> detectTapGestures { ed.togglePlay() }
-                    }
-                },
-            contentAlignment = Alignment.Center
+        Row(Modifier.align(Alignment.CenterStart)) {
+            IconButton(ed::undo, enabled = ed.canUndo) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
+            IconButton(ed::redo, enabled = ed.canRedo) { Icon(Icons.AutoMirrored.Rounded.Redo, "Redo") }
+        }
+        IconButton(
+            { ed.pause(); ed.seek(0.0) },
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = (-58).dp)
+        ) { Icon(Icons.Rounded.SkipPrevious, "Go to the start", Modifier.size(30.dp)) }
+        IconButton(
+            ed::togglePlay,
+            Modifier
+                .align(Alignment.Center)
+                .size(52.dp)
         ) {
-            val sx = w / c.turnedWidth
-            val sy = h / c.turnedHeight
-            val s = if (p.fill) max(sx, sy) else min(sx, sy)
-            val place = with(density) { Modifier.requiredSize((c.width * s).toDp(), (c.height * s).toDp()) }
-                .graphicsLayer {
-                    // Same order as the saved video: flip and zoom, then turn, then move.
-                    scaleX = c.zoom * if (c.flip) -1 else 1
-                    scaleY = c.zoom
-                    rotationZ = 90f * c.turns
-                    translationX = c.panX * w
-                    translationY = c.panY * h
-                }
-            val paint = remember(p.look) {
-                if (p.look.isPlain) null
-                else Paint().apply { colorFilter = ColorMatrixColorFilter(p.look.forCanvas()) }
-            }
-            AndroidView(
-                factory = { TextureView(it).also(ed.preview::attach) },
-                modifier = if (c.photo) place.graphicsLayer { alpha = 0f } else place,
-                onRelease = ed.preview::detach,
-                update = { it.setLayerPaint(paint) }
+            Icon(
+                if (ed.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (ed.playing) "Pause" else "Play", Modifier.size(42.dp)
             )
-            if (c.photo) ed.thumbs.photo(c)?.let {
-                Image(
-                    it, null, place, contentScale = ContentScale.FillBounds,
-                    colorFilter = if (p.look.isPlain) null
-                    else ColorFilter.colorMatrix(ColorMatrix(p.look.forCanvas()))
-                )
-            }
-            Canvas(Modifier.fillMaxSize()) {
-                val black = p.blackAt(ed.position)
-                val editing = tab == VideoTab.TEXT && !ed.playing
-                drawIntoCanvas { canvas ->
-                    p.captions.forEach {
-                        if (it.shownAt(ed.position) || (editing && it.id == ed.captionId)) {
-                            CaptionPainter.draw(canvas.nativeCanvas, it, size.width, size.height)
-                        }
-                    }
-                }
-                if (black > 0f) drawRect(Color.Black, alpha = black)
-                if (editing) ed.caption?.let {
-                    val b = CaptionPainter.bounds(it, size.width, size.height)
-                    drawRoundRect(
-                        Toolz.Purple, Offset(b.left, b.top), Size(b.width(), b.height()),
-                        CornerRadius(6.dp.toPx()), Stroke(2.dp.toPx())
-                    )
-                }
-            }
+        }
+        IconButton(onFull, Modifier.align(Alignment.CenterEnd)) {
+            Icon(Icons.Rounded.Fullscreen, "Full screen", Modifier.size(30.dp))
         }
     }
 }
 
-private val STAGE = 244.dp
-
-/** Drag words to move them, pinch to resize them, tap to choose them. */
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dragWords(ed: VideoEditor) = awaitEachGesture {
-    val down = awaitFirstDown()
-    val w = size.width.toFloat()
-    val h = size.height.toFloat()
-    val hit = ed.project.captions.lastOrNull {
-        (it.shownAt(ed.position) || it.id == ed.captionId) &&
-            CaptionPainter.bounds(it, w, h).run {
-                inset(-18.dp.toPx(), -18.dp.toPx())
-                contains(down.position.x, down.position.y)
-            }
-    } ?: return@awaitEachGesture
-    ed.pause()
-    ed.selectCaption(hit.id)
-    down.consume()
-    do {
-        val e = awaitPointerEvent()
-        val pan = e.calculatePan()
-        val zoom = e.calculateZoom()
-        if (pan != Offset.Zero || zoom != 1f) ed.changeCaption("move") {
-            it.copy(
-                x = (it.x + pan.x / w).coerceIn(0f, 1f),
-                y = (it.y + pan.y / h).coerceIn(0f, 1f),
-                size = (it.size * zoom).coerceIn(0.03f, 0.4f)
-            )
-        }
-        e.changes.forEach { it.consume() }
-    } while (e.changes.any { it.pressed })
+/** Lays its content out at exactly this place and size, in px, even when that is outside the space it has. */
+private fun Modifier.putAt(x: Int, y: Int, w: Int, h: Int) = layout { m, space ->
+    val p = m.measure(Constraints.fixed(max(0, w), max(0, h)))
+    layout(space.maxWidth, space.maxHeight) { p.place(x, y) }
 }
 
+/** The picture itself, laid out exactly as it will be saved. */
 @Composable
-private fun Tabs(tab: VideoTab, onPick: (VideoTab) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Toolz.Panel)
-    ) {
-        VideoTab.entries.forEach { t ->
-            val on = t == tab
-            Column(
+private fun Stage(
+    ed: VideoEditor,
+    tool: VideoTool?,
+    crop: CropState?,
+    full: Boolean,
+    onWords: (Long) -> Unit,
+    onRetype: () -> Unit,
+    modifier: Modifier
+) {
+    val p = ed.project
+    val index by remember(ed) { derivedStateOf { ed.index } }
+    val c = p.clips.getOrNull(index) ?: return
+    val pickWords by rememberUpdatedState(onWords)
+    val retype by rememberUpdatedState(onRetype)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // While cropping there has to be room around the picture to reach the corners.
+        val rim = with(LocalDensity.current) { (if (crop != null) 30.dp else 0.dp).toPx() }
+        val aspect = crop?.aspect ?: p.aspect.toFloat()
+        val room = Size(max(1f, constraints.maxWidth - rim * 2), max(1f, constraints.maxHeight - rim * 2))
+        val fw = min(room.width, room.height * aspect)
+        val frameW = fw.roundToInt()
+        val frameH = (fw / aspect).roundToInt()
+
+        // Cropping shows the whole picture with nothing else done to its place.
+        val kept = if (crop != null) Crop() else c.crop
+        val keptW = c.width * kept.width
+        val keptH = c.height * kept.height
+        val sideways = c.turns % 2 != 0
+        val sx = frameW / (if (sideways) keptH else keptW)
+        val sy = frameH / (if (sideways) keptW else keptH)
+        val s = if (p.fill && crop == null) max(sx, sy) else min(sx, sy)
+        val boxW = (keptW * s).roundToInt()
+        val boxH = (keptH * s).roundToInt()
+
+        Box(
+            Modifier
+                .layout { m, _ ->
+                    val it = m.measure(Constraints.fixed(frameW, frameH))
+                    layout(frameW, frameH) { it.place(0, 0) }
+                }
+                .clip(RoundedCornerShape(if (full || crop != null) 0.dp else 6.dp))
+                .clipToBounds()
+                .background(Color.Black)
+                .semantics { contentDescription = "Video preview" }
+                .pointerInput(ed, tool, crop != null, full) {
+                    when {
+                        crop != null -> Unit
+                        tool == VideoTool.CANVAS -> detectTransformGestures { _, pan, zoom, _ ->
+                            ed.placeClip(zoom, pan.x / size.width, pan.y / size.height)
+                        }
+                        tool == VideoTool.TEXT -> dragWords(ed, { ed.pause() }, { retype() })
+                        else -> detectTapGestures { at ->
+                            val hit = if (full) null else wordsAt(ed, at, size.width.toFloat(), size.height.toFloat())
+                            if (hit != null) pickWords(hit.id) else ed.togglePlay()
+                        }
+                    }
+                }
+        ) {
+            val paint = remember(p.look) {
+                if (p.look.isPlain) null
+                else Paint().apply { colorFilter = ColorMatrixColorFilter(p.look.forCanvas()) }
+            }
+            // This box is the part that is kept. The whole picture lies behind it and is cut off at its edges.
+            Box(
                 Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) Toolz.Purple else Color.Transparent)
-                    .clickable(role = Role.Tab) { onPick(t) }
-                    .semantics { selected = on }
-                    .padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .putAt((frameW - boxW) / 2, (frameH - boxH) / 2, boxW, boxH)
+                    .graphicsLayer {
+                        // Same order as the saved video: flip and zoom, then turn, then move.
+                        val zoom = if (crop != null) 1f else c.zoom
+                        scaleX = zoom * if (c.flip) -1 else 1
+                        scaleY = zoom
+                        rotationZ = 90f * c.turns
+                        translationX = if (crop != null) 0f else c.panX * frameW
+                        translationY = if (crop != null) 0f else c.panY * frameH
+                        clip = true
+                    }
             ) {
-                Icon(t.icon, null, Modifier.size(20.dp), tint = if (on) Toolz.OnPurple else Toolz.PurpleSoft)
-                Text(
-                    t.label, style = MaterialTheme.typography.labelMedium,
-                    color = if (on) Toolz.OnPurple else Toolz.Text
+                val whole = Modifier.putAt(
+                    -(kept.left * c.width * s).roundToInt(), -(kept.top * c.height * s).roundToInt(),
+                    (c.width * s).roundToInt(), (c.height * s).roundToInt()
+                )
+                AndroidView(
+                    factory = { TextureView(it).also(ed.preview::attach) },
+                    modifier = if (c.photo) whole.graphicsLayer { alpha = 0f } else whole,
+                    onRelease = ed.preview::detach,
+                    update = { it.setLayerPaint(paint) }
+                )
+                if (c.photo) ed.thumbs.photo(c)?.let {
+                    Image(
+                        it, null, whole, contentScale = ContentScale.FillBounds,
+                        colorFilter = if (p.look.isPlain) null
+                        else ColorFilter.colorMatrix(ColorMatrix(p.look.forCanvas()))
+                    )
+                }
+            }
+            if (crop == null) Canvas(Modifier.fillMaxSize()) {
+                words(ed, editing = tool == VideoTool.TEXT && !ed.playing, frame = Color.White)
+                val black = p.blackAt(ed.position)
+                if (black > 0f) drawRect(Color.Black, alpha = black)
+            }
+        }
+        if (crop != null) CropBox(
+            crop,
+            Rect(
+                Offset((constraints.maxWidth - frameW) / 2f, (constraints.maxHeight - frameH) / 2f),
+                Size(frameW.toFloat(), frameH.toFloat())
+            ),
+            Modifier.matchParentSize()
+        )
+    }
+}
+
+/** Play, a slider and the way out, over the bottom of a full screen picture. */
+@Composable
+private fun FullControls(ed: VideoEditor, onExit: () -> Unit) {
+    var show by remember { mutableStateOf(true) }
+    LaunchedEffect(ed.playing) {
+        show = true
+        if (ed.playing) {
+            delay(2_000)
+            show = false
+        }
+    }
+    if (!show) return
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                .safeDrawingPadding()
+                .padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            IconButton(ed::togglePlay) {
+                Icon(
+                    if (ed.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    if (ed.playing) "Pause" else "Play", Modifier.size(32.dp)
                 )
             }
+            Text(clock(ed.position), style = MaterialTheme.typography.labelMedium.merge(Digits))
+            Box(Modifier.weight(1f)) {
+                ToolzSlider(ed.position.toFloat(), 0f..max(0.1f, ed.project.seconds.toFloat()), "Position") {
+                    ed.seek(it.toDouble())
+                }
+            }
+            Text(clock(ed.project.seconds), style = MaterialTheme.typography.labelMedium.merge(Digits))
+            IconButton(onExit) { Icon(Icons.Rounded.FullscreenExit, "Leave full screen", Modifier.size(30.dp)) }
         }
     }
 }

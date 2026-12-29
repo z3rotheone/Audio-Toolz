@@ -1,278 +1,551 @@
 package com.z3rotheone.avt.ui
 
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ZoomIn
-import androidx.compose.material.icons.rounded.ZoomOut
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.z3rotheone.avt.AppViewModel
 import com.z3rotheone.avt.dsp.Peaks
+import com.z3rotheone.avt.video.Caption
 import com.z3rotheone.avt.video.Clip
 import com.z3rotheone.avt.video.Project
 import com.z3rotheone.avt.video.Thumbs
 import com.z3rotheone.avt.video.VideoEditor
+import com.z3rotheone.avt.video.Zoom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** An edge of a clip being dragged: what it will start and end at if let go now. */
-private class TrimDrag(val clip: Clip, val left: Boolean, val start: Double, val end: Double)
+/** An edge of a clip being dragged: what the clip will start and end at if let go now. */
+private data class TrimDrag(val clip: Clip, val left: Boolean, val start: Double, val end: Double) {
+    /** How much later in the video the dragged edge is now than before, in seconds. */
+    val moved: Double
+        get() = (if (!left) end - clip.end else if (clip.photo) clip.end - end else start - clip.start) / clip.speed
+}
 
-private enum class Grip { WAIT, LEFT, RIGHT, SCRUB, ZOOM, DONE }
+private enum class Hold { WAIT, LEFT, RIGHT, SCROLL, ZOOM }
 
-private val EDGE = 22.dp
-private val STRIP = 62.dp
+/** Turns times into places. The playhead stays in the middle and the video slides under it. */
+private class Place(val middle: Float, val now: Double, val perSecond: Float, val shift: Float) {
+    fun x(t: Double): Double = middle + shift + (t - now) * perSecond
+    fun t(x: Float): Double = now + (x - shift - middle) / perSecond
+}
+
+/** Whatever is moving the strip by itself: a fling, a jump, or an edge settling after a trim. */
+private class Motion {
+    private var job: Job? = null
+
+    /** True if something was still moving. */
+    fun stop(): Boolean {
+        val was = job?.isActive == true
+        job?.cancel()
+        job = null
+        return was
+    }
+
+    fun run(scope: CoroutineScope, atEnd: () -> Unit = {}, block: suspend () -> Unit) {
+        job?.cancel()
+        job = scope.launch {
+            block()
+            atEnd()
+        }
+    }
+}
+
+private val RULER = 20.dp
+private val STRIP = 60.dp
 private val SONG = 22.dp
-private val WORDS = 8.dp
-private val GAP = 6.dp
+private val WORDS = 20.dp
+private val GAP = 5.dp
+private val ADD = 52.dp
+private val MUTE = 76.dp
+
+/** Captions sorted into rows, so ones that show at the same time don't cover each other. */
+private fun rowsOf(p: Project): List<List<Caption>> {
+    val rows = ArrayList<MutableList<Caption>>()
+    for (c in p.captions.filter { it.text.isNotBlank() }.sortedBy { it.from }) {
+        val row = rows.firstOrNull { r -> r.last().let { (it.to ?: p.seconds) <= c.from + 1e-6 } }
+        if (row != null) row += c else if (rows.size < 3) rows += mutableListOf(c) else rows.last() += c
+    }
+    return rows
+}
 
 /**
- * The clips in a row, with the attached song and the captions underneath. Tap or drag to move
- * the playhead, drag the purple ends of the current clip to trim it, pinch to zoom.
+ * The video as a strip you slide under a fixed playhead. Swipe to move through it, pinch to
+ * zoom in down to single frames, tap a spot to go there, and drag the white ends of the
+ * current clip to trim it.
  */
 @Composable
-fun VideoTimeline(ed: VideoEditor, modifier: Modifier = Modifier) {
-    var from by remember { mutableDoubleStateOf(0.0) }
-    var span by remember { mutableDoubleStateOf(Double.MAX_VALUE) }
-    var drag by remember { mutableStateOf<TrimDrag?>(null) }
-    val measurer = rememberTextMeasurer()
+fun VideoTimeline(
+    ed: VideoEditor,
+    onAdd: () -> Unit,
+    onWords: (Long) -> Unit,
+    onSong: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val measurer = rememberTextMeasurer(64)
+    var drag by remember(ed) { mutableStateOf<TrimDrag?>(null) }
+    // How far the strip is from its usual place, in px, while a trim scrolls it or it settles.
+    var shift by remember(ed) { mutableFloatStateOf(0f) }
+    val motion = remember(ed) { Motion() }
+    val pickWords by rememberUpdatedState(onWords)
+    val pickSong by rememberUpdatedState(onSong)
     val p = ed.project
+    val rows = remember(p.captions, p.seconds) { rowsOf(p) }
+    val rowsNow by rememberUpdatedState(rows)
 
-    fun total() = max(0.1, ed.project.seconds)
-    fun vis() = min(span, total())
-    fun left() = from.coerceIn(0.0, total() - vis())
-    fun zoomTo(center: Double, wanted: Double, at: Double) {
-        val s = wanted.coerceIn(min(0.5, total()), total())
-        span = if (s >= total() * 0.999) Double.MAX_VALUE else s
-        from = (center - s * at).coerceIn(0.0, total() - s)
-    }
+    DisposableEffect(ed) { onDispose { ed.scrub(false) } }
 
-    // While zoomed in, turn the page when the playhead runs off the edge.
-    LaunchedEffect(ed.playing) {
-        while (ed.playing) {
-            withFrameNanos { }
-            if (vis() < total() && ed.position !in left()..(left() + vis())) from = ed.position - vis() * 0.05
-        }
-    }
+    val tall = RULER + STRIP + (if (p.song != null) GAP + SONG else 0.dp) + (GAP + WORDS) * rows.size + 8.dp
 
-    val height = STRIP + (if (p.song != null) SONG + GAP else 0.dp) + (if (p.captions.isNotEmpty()) WORDS + GAP else 0.dp)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
-            .padding(top = 12.dp)
-    ) {
-        Canvas(
+    Column(modifier.fillMaxWidth()) {
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .height(height)
-                .systemGestureExclusion()
-                .semantics { contentDescription = "Timeline. Tap to move the playhead." }
-                .pointerInput(ed) {
-                    val pad = EDGE.toPx()
-                    val grab = 26.dp.toPx()
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val w = size.width - pad * 2
-                        fun x(t: Double) = (pad + (t - left()) / vis() * w).toFloat()
-                        fun time(x: Float) = (left() + (x - pad) / w * vis()).coerceIn(0.0, total())
+                .height(tall)
+                .clipToBounds()
+        ) {
+            val screen = maxWidth.value
+            val wide = constraints.maxWidth
+            val unmeasured by remember(ed) { derivedStateOf { ed.scale == 0f && ed.project.seconds > 0 } }
+            LaunchedEffect(ed, screen, unmeasured) { ed.fitScale(screen) }
 
-                        val i = ed.index
-                        val c = ed.project.clips.getOrNull(i) ?: return@awaitEachGesture
-                        val a = x(ed.project.starts[i])
-                        val b = x(ed.project.starts[i] + c.seconds)
-                        // The tabs stick out from the clip, so reach a little further that way.
-                        val toLeft = abs(a - grab / 4 - down.position.x)
-                        val toRight = abs(b + grab / 4 - down.position.x)
-                        val near = when {
-                            toLeft < grab && toLeft <= toRight -> Grip.LEFT
-                            toRight < grab -> Grip.RIGHT
-                            else -> null
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(tall)
+                    .systemGestureExclusion()
+                    .semantics {
+                        contentDescription = "Timeline. Swipe to move, pinch to zoom."
+                        stateDescription = clock(ed.position)
+                        progressBarRangeInfo = ProgressBarRangeInfo(
+                            ed.position.toFloat(), 0f..max(0.1f, ed.project.seconds.toFloat())
+                        )
+                        setProgress { ed.seek(it.toDouble()); true }
+                    }
+                    .pointerInput(ed) {
+                        val fling = splineBasedDecay<Float>(this)
+                        val strip = RULER.toPx()..(RULER + STRIP).toPx()
+                        val reach = 34.dp.toPx()
+                        val inside = 9.dp.toPx()
+                        val rim = 46.dp.toPx()
+                        fun place() = Place(size.width / 2f, ed.position, ed.scale * density, shift)
+
+                        fun goTo(t: Double) {
+                            val from = ed.position
+                            val to = t.coerceIn(0.0, ed.project.seconds)
+                            ed.scrub(true)
+                            motion.run(scope, atEnd = { ed.scrub(false) }) {
+                                animate(0f, 1f, animationSpec = tween(240, easing = FastOutSlowInEasing)) { v, _ ->
+                                    ed.seek(from + (to - from) * v)
+                                }
+                            }
                         }
-                        val perPixel = vis() / w * c.speed
-                        var grip = Grip.WAIT
 
-                        while (grip != Grip.DONE) {
-                            val e = awaitPointerEvent()
-                            val held = e.changes.count { it.pressed }
-                            if (held >= 2 && grip != Grip.LEFT && grip != Grip.RIGHT) {
-                                if (grip == Grip.SCRUB) ed.scrub(false)
-                                grip = Grip.ZOOM
-                                val zoom = e.calculateZoom()
-                                val cx = e.calculateCentroid(useCurrent = false).x
-                                if (cx.isFinite() && zoom > 0f) {
-                                    val anchor = left() + (cx - pad) / w * vis()
-                                    zoomTo(anchor, vis() / zoom, ((cx + e.calculatePan().x - pad) / w).toDouble())
-                                }
-                                e.changes.forEach { it.consume() }
-                                continue
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            // A finger down stops a fling, the way it does in any list.
+                            val stopped = motion.stop()
+                            var scrubbing = stopped
+                            shift = 0f
+                            val was = place()
+                            val i = ed.index
+                            val c = ed.project.clips.getOrNull(i) ?: return@awaitEachGesture
+                            val a = was.x(ed.project.starts[i])
+                            val b = was.x(ed.project.starts[i] + c.seconds)
+
+                            // The white tabs stick out from the clip, so that's where to reach for them.
+                            val near = if (down.position.y !in strip) null else {
+                                val l = down.position.x - a
+                                val r = down.position.x - b
+                                val onLeft = l > -reach && l < inside
+                                val onRight = r > -inside && r < reach
+                                if (onLeft && (!onRight || abs(l) <= abs(r))) Hold.LEFT else if (onRight) Hold.RIGHT else null
                             }
-                            val f = e.changes.firstOrNull { it.id == down.id }
-                            val moved = (f?.position?.x ?: down.position.x) - down.position.x
-                            when (grip) {
-                                Grip.WAIT -> when {
-                                    f == null || f.isConsumed -> grip = Grip.DONE
-                                    !f.pressed -> ed.seek(time(f.position.x))
-                                    abs(moved) > viewConfiguration.touchSlop -> {
-                                        grip = near ?: Grip.SCRUB
-                                        if (grip == Grip.SCRUB) ed.scrub(true)
-                                    }
-                                }
-                                Grip.ZOOM -> e.changes.forEach { it.consume() }
-                                else -> Unit
-                            }
-                            if (f != null && f.pressed && (grip == Grip.LEFT || grip == Grip.RIGHT)) {
-                                val by = moved * perPixel
+
+                            val speed = VelocityTracker()
+                            speed.addPointerInputChange(down)
+                            var hold = Hold.WAIT
+                            var origin = down.position.x
+                            var from = ed.position
+                            var last = down.position.x
+                            var extra = 0f // how far the strip has scrolled by itself during a trim
+
+                            fun trimAt(x: Float): TrimDrag {
+                                val by = (x - origin + extra) / was.perSecond * c.speed
+                                val left = hold == Hold.LEFT
                                 val (s, n) = when {
                                     // A photo can only get longer or shorter, whichever end you pull.
-                                    c.photo -> ed.limits(c, 0.0, if (grip == Grip.LEFT) c.end - by else c.end + by)
-                                    grip == Grip.LEFT -> ed.limits(c, min(c.start + by, c.end - Clip.SHORTEST), c.end)
+                                    c.photo -> ed.limits(c, 0.0, if (left) c.end - by else c.end + by)
+                                    left -> ed.limits(c, min(c.start + by, c.end - Clip.SHORTEST), c.end)
                                     else -> ed.limits(c, c.start, max(c.end + by, c.start + Clip.SHORTEST))
                                 }
-                                drag = TrimDrag(c, grip == Grip.LEFT, s, n)
-                                ed.peekTrim(c, if (grip == Grip.LEFT) s else max(s, n - 0.04))
-                                f.consume()
+                                return TrimDrag(c, left, s, n)
                             }
-                            if (f != null && f.pressed && grip == Grip.SCRUB) {
-                                ed.seek(time(f.position.x))
-                                f.consume()
+
+                            fun show(d: TrimDrag) {
+                                drag = d
+                                shift = -extra
+                                ed.peekTrim(c, if (d.left) d.start else max(d.start, d.end - 0.04))
                             }
-                            if (held == 0) {
-                                drag?.let { ed.trim(it.clip.id, it.start, it.end, it.left) }
+
+                            while (true) {
+                                val trimming = hold == Hold.LEFT || hold == Hold.RIGHT
+                                val push = if (!trimming) 0f
+                                else if (last > size.width - rim) (last - (size.width - rim)) / rim
+                                else if (last < rim) (last - rim) / rim else 0f
+                                // Held against the side of the screen, the strip keeps coming.
+                                val e = if (push != 0f) withTimeoutOrNull(16) { awaitPointerEvent() } else awaitPointerEvent()
+                                if (e == null) {
+                                    val before = extra
+                                    extra += push * 11.dp.toPx()
+                                    val d = trimAt(last)
+                                    if (d == drag) extra = before else show(d)
+                                    continue
+                                }
+                                val held = e.changes.count { it.pressed }
+                                val f = e.changes.firstOrNull { it.id == down.id }
+
+                                if (held >= 2 && !trimming) {
+                                    hold = Hold.ZOOM
+                                    val z = e.calculateZoom()
+                                    // Zooms around the playhead, so the spot you are cutting at stays put.
+                                    if (z > 0f && z != 1f) ed.zoomBy(z, size.width / density)
+                                    e.changes.forEach { it.consume() }
+                                    continue
+                                }
+                                if (hold == Hold.ZOOM) {
+                                    e.changes.forEach { it.consume() }
+                                    if (held == 0) break
+                                    continue
+                                }
+                                if (f == null || (hold == Hold.WAIT && f.isConsumed)) break
+                                speed.addPointerInputChange(f)
+                                last = f.position.x
+
+                                if (f.pressed) {
+                                    val moved = f.position.x - down.position.x
+                                    if (hold == Hold.WAIT && abs(moved) > viewConfiguration.touchSlop) {
+                                        // Start from here, so the strip doesn't jump by the first bit of movement.
+                                        origin = f.position.x
+                                        hold = near ?: Hold.SCROLL
+                                        if (hold == Hold.SCROLL) {
+                                            ed.scrub(true)
+                                            scrubbing = true
+                                            from = ed.position
+                                        } else {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    }
+                                    when (hold) {
+                                        Hold.SCROLL -> {
+                                            ed.seek(from - (f.position.x - origin) / was.perSecond)
+                                            f.consume()
+                                        }
+                                        Hold.LEFT, Hold.RIGHT -> {
+                                            show(trimAt(f.position.x))
+                                            f.consume()
+                                        }
+                                        else -> Unit
+                                    }
+                                    continue
+                                }
+
+                                // Let go.
+                                when (hold) {
+                                    Hold.WAIT -> if (!stopped) {
+                                        val y = down.position.y
+                                        val song = strip.endInclusive + GAP.toPx()
+                                        val words = song + if (ed.project.song != null) (SONG + GAP).toPx() else 0f
+                                        val t = was.t(down.position.x)
+                                        if (y < song) goTo(t)
+                                        else if (y < words) pickSong()
+                                        else rowsNow.getOrNull(((y - words) / (GAP + WORDS).toPx()).toInt())
+                                            ?.firstOrNull { t >= it.from && t <= (it.to ?: ed.project.seconds) }
+                                            ?.let { pickWords(it.id) }
+                                    }
+                                    Hold.SCROLL -> {
+                                        val v = speed.calculateVelocity().x
+                                        if (abs(v) > 160.dp.toPx()) {
+                                            scrubbing = false // the fling turns it off when it ends
+                                            val start = ed.position
+                                            val per = was.perSecond
+                                            motion.run(scope, atEnd = { ed.scrub(false) }) {
+                                                AnimationState(0f, v).animateDecay(fling) {
+                                                    val want = start - value / per
+                                                    ed.seek(want)
+                                                    if (want < 0 || want > ed.project.seconds) cancelAnimation()
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Hold.LEFT, Hold.RIGHT -> drag?.let { d ->
+                                        val edge = (if (d.left) a else b) + d.moved * was.perSecond - extra
+                                        drag = null
+                                        ed.trim(c.id, d.start, d.end, d.left)
+                                        // The edge stays under the finger, then slides to the playhead.
+                                        shift = 0f
+                                        val n = ed.project.clips.indexOfFirst { it.id == c.id }
+                                        if (n >= 0) {
+                                            val t = ed.project.starts[n] + if (d.left) 0.0 else ed.project.clips[n].seconds
+                                            shift = (edge - place().x(t)).toFloat()
+                                            motion.run(scope) {
+                                                animate(shift, 0f, animationSpec = tween(260, easing = FastOutSlowInEasing)) { v, _ ->
+                                                    shift = v
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Hold.ZOOM -> Unit
+                                }
+                                break
+                            }
+                            // Never leave a half-finished trim behind if the touch was taken away.
+                            drag?.let {
                                 drag = null
-                                if (grip == Grip.SCRUB) ed.scrub(false)
-                                grip = Grip.DONE
+                                shift = 0f
+                                ed.trim(c.id, c.start, c.end, true)
                             }
+                            if (scrubbing) ed.scrub(false)
                         }
                     }
+            ) {
+                if (ed.scale <= 0f) return@Canvas
+                val q = Place(size.width / 2, ed.position, ed.scale * density, shift)
+                ruler(q, p.seconds, ed.scale, measurer)
+                strip(p, ed.index, q, drag, ed.thumbs, measurer)
+                var y = (RULER + STRIP + GAP).toPx()
+                if (p.song != null) {
+                    songLane(p, q, y)
+                    y += (SONG + GAP).toPx()
                 }
-        ) {
-            strip(p, ed.index, left(), vis(), drag, ed.thumbs, measurer)
-            var y = STRIP.toPx() + GAP.toPx()
-            if (p.song != null) {
-                songLane(p, left(), vis(), y)
-                y += SONG.toPx() + GAP.toPx()
+                for (r in rows) {
+                    wordsLane(r, p.seconds, ed.captionId, q, y, measurer)
+                    y += (WORDS + GAP).toPx()
+                }
+                playhead()
             }
-            if (p.captions.isNotEmpty()) wordsLane(p, ed.captionId, left(), vis(), y)
-            playhead(ed.position, left(), vis())
+
+            // Sits in front of the first clip and slides away with it.
+            if (p.clips.any { it.sound }) Column(
+                Modifier
+                    .offset {
+                        val zero = wide / 2f + shift - ed.position * ed.scale * density
+                        IntOffset((zero - (MUTE + 20.dp).toPx()).roundToInt(), RULER.roundToPx())
+                    }
+                    .width(MUTE)
+                    .height(STRIP)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { ed.mute(!p.mute) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    if (p.mute) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    null, Modifier.size(22.dp)
+                )
+                Text(
+                    if (p.mute) "Unmute clip audio" else "Mute clip audio",
+                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2
+                )
+            }
+
+            // The strip fades out under the add button.
+            Box(
+                Modifier
+                    .offset(y = RULER)
+                    .width(ADD + 26.dp)
+                    .height(STRIP)
+                    .background(Brush.horizontalGradient(0f to Toolz.Bg, 0.62f to Toolz.Bg.copy(alpha = 0.85f), 1f to Color.Transparent)),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Box(
+                    Modifier
+                        .padding(start = 12.dp)
+                        .size(ADD)
+                        .clip(CircleShape)
+                        .background(Toolz.Purple)
+                        .clickable(role = Role.Button, onClick = onAdd),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Rounded.Add, "Add clip", Modifier.size(30.dp), tint = Toolz.OnPurple) }
+            }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val d = drag
-            Text(
-                when {
-                    d != null -> "New length ${clock((d.end - d.start) / d.clip.speed)}"
-                    p.clips.size == 1 -> "Drag the purple ends to trim"
-                    else -> "Clip ${ed.index + 1} of ${p.clips.size}  ·  ${clock(ed.current?.seconds ?: 0.0)}"
-                },
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium.merge(Digits),
-                color = if (d != null) Toolz.PurpleSoft else Toolz.TextDim
-            )
-            IconButton({ zoomTo(ed.position, vis() * 2, 0.5) }, Modifier.size(40.dp), enabled = vis() < total()) {
-                Icon(Icons.Rounded.ZoomOut, "Zoom out", Modifier.size(20.dp))
-            }
-            IconButton({ zoomTo(ed.position, vis() / 2, 0.5) }, Modifier.size(40.dp), enabled = vis() > 0.51) {
-                Icon(Icons.Rounded.ZoomIn, "Zoom in", Modifier.size(20.dp))
-            }
+        Clocks(ed, drag)
+    }
+}
+
+/** The playhead's time under the playhead, and the total on the right. */
+@Composable
+private fun Clocks(ed: VideoEditor, drag: TrimDrag?) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 2.dp)
+    ) {
+        Text(
+            when {
+                drag != null -> "New length ${fineClock((drag.end - drag.start) / drag.clip.speed)}"
+                ed.scale >= 150f -> fineClock(ed.position)
+                else -> clock(ed.position)
+            },
+            Modifier.align(Alignment.Center),
+            style = MaterialTheme.typography.labelLarge.merge(Digits),
+            color = Toolz.Text
+        )
+        if (drag == null) Text(
+            "Total ${clock(ed.project.seconds)}", Modifier.align(Alignment.CenterEnd),
+            style = MaterialTheme.typography.labelMedium.merge(Digits), color = Toolz.TextDim
+        )
+    }
+}
+
+private fun DrawScope.ruler(q: Place, total: Double, scale: Float, measurer: TextMeasurer) {
+    val step = Zoom.step(scale)
+    val first = max(0, floor(q.t(0f) / step).toInt() - 1)
+    val last = min(ceil(total / step).toInt(), ceil(q.t(size.width) / step).toInt() + 1)
+    val style = TextStyle(Toolz.TextDim, 10.sp, fontFeatureSettings = "tnum")
+    val dots = (RULER / 2).toPx()
+    for (n in first..last) {
+        val t = n * step
+        if (t <= total + 1e-6) {
+            val label = measurer.measure(clock(t, tenths = step < 1), style)
+            drawText(label, topLeft = Offset((q.x(t) - label.size.width / 2).toFloat(), dots - label.size.height / 2))
+        }
+        for (k in 1..4) {
+            val d = t + step * k / 5
+            if (d < total) drawCircle(Toolz.Line, 1.dp.toPx(), Offset(q.x(d).toFloat(), dots))
         }
     }
 }
 
-private fun DrawScope.at(t: Double, left: Double, vis: Double): Float {
-    val pad = EDGE.toPx()
-    return (pad + (t - left) / vis * (size.width - pad * 2)).toFloat()
-}
-
-private fun DrawScope.strip(
-    p: Project, current: Int, left: Double, vis: Double, drag: TrimDrag?, thumbs: Thumbs, measurer: TextMeasurer
-) {
+private fun DrawScope.strip(p: Project, current: Int, q: Place, drag: TrimDrag?, thumbs: Thumbs, measurer: TextMeasurer) {
+    val top = RULER.toPx()
     val tall = STRIP.toPx()
     val gap = if (p.clips.size > 1) 1.dp.toPx() else 0f
-    val round = CornerRadius(8.dp.toPx())
+    val out = 60.dp.toPx() // far enough past the screen that nothing drawn there can be seen
+    val round = CornerRadius(7.dp.toPx())
+
     p.clips.forEachIndexed { i, c ->
-        val a = at(p.starts[i], left, vis)
-        val b = at(p.starts[i] + c.seconds, left, vis)
-        if (b < 0 || a > size.width || b - a < 1f) return@forEachIndexed
-        val shape = Path().apply { addRoundRect(RoundRect(a + gap, 0f, b - gap, tall, round)) }
+        val a = q.x(p.starts[i])
+        val b = q.x(p.starts[i] + c.seconds)
+        if (b < 0 || a > size.width || b - a < 1) return@forEachIndexed
+        val shape = Path().apply {
+            addRoundRect(
+                RoundRect(max(a, -out.toDouble()).toFloat() + gap, top, min(b, (size.width + out).toDouble()).toFloat() - gap, top + tall, round)
+            )
+        }
         clipPath(shape) {
-            drawRect(Toolz.PanelHigh, Offset(a, 0f), Size(b - a, tall))
-            val wide = tall * (c.width.toFloat() / c.height).coerceIn(0.45f, 2.4f)
-            var x = a + ((max(a, 0f) - a) / wide).toInt() * wide
-            while (x < min(b, size.width)) {
-                val part = ((x + wide / 2 - a) / (b - a)).coerceIn(0f, 1f)
-                thumbs.at(c, c.start + part * (c.end - c.start))?.let {
+            drawRect(Toolz.PanelHigh, Offset(0f, top), Size(size.width, tall))
+            val wide = (tall * (c.width.toFloat() / c.height).coerceIn(0.45f, 2.4f)).toDouble()
+            val apart = wide / q.perSecond * c.speed
+            var n = floor(max(0.0, -a) / wide).toInt()
+            while (true) {
+                val x = a + n * wide
+                if (x >= min(b, size.width.toDouble())) break
+                val part = ((x + wide / 2 - a) / (b - a)).coerceIn(0.0, 1.0)
+                thumbs.at(c, c.start + part * (c.end - c.start), apart)?.let {
                     drawImage(
-                        it, dstOffset = IntOffset(x.roundToInt(), 0),
-                        dstSize = IntSize(wide.roundToInt() + 1, tall.roundToInt())
+                        it, dstOffset = IntOffset(x.roundToInt(), top.roundToInt()),
+                        dstSize = IntSize(ceil(wide).toInt() + 1, tall.roundToInt())
                     )
                 }
-                x += wide
+                n++
             }
             val note = listOfNotNull(
                 if (c.speed != 1f) "${AppViewModel.trimZeros(c.speed)}x" else null,
-                if (p.mute || c.mute) "Muted" else null
+                if (!p.mute && c.mute) "Muted" else null
             ).joinToString("  ")
             if (note.isNotEmpty() && b - a > 60.dp.toPx()) {
                 val t = measurer.measure(note, TextStyle(Color.White, 11.sp, FontWeight.SemiBold))
-                val px = max(a, 0f) + 8.dp.toPx()
-                val py = tall - t.size.height - 5.dp.toPx()
+                val px = max(a, 0.0).toFloat() + 8.dp.toPx()
+                val py = top + tall - t.size.height - 5.dp.toPx()
                 drawRoundRect(
                     Color.Black.copy(alpha = 0.6f), Offset(px - 5.dp.toPx(), py - 1.dp.toPx()),
                     Size(t.size.width + 10.dp.toPx(), t.size.height + 2.dp.toPx()), CornerRadius(5.dp.toPx())
@@ -280,79 +553,119 @@ private fun DrawScope.strip(
                 drawText(t, topLeft = Offset(px, py))
             }
         }
-        if (i != current) drawPath(shape, Color.Black.copy(alpha = 0.28f))
+        if (i != current) drawPath(shape, Color.Black.copy(alpha = 0.34f))
     }
 
     val c = p.clips.getOrNull(current) ?: return
-    val a = at(p.starts[current], left, vis)
-    val b = at(p.starts[current] + c.seconds, left, vis)
+    val a = q.x(p.starts[current])
+    val b = q.x(p.starts[current] + c.seconds)
     var l = a
     var r = b
     if (drag != null && drag.clip.id == c.id) {
-        val perSecond = (size.width - EDGE.toPx() * 2) / vis / c.speed
-        if (drag.left) l = a + ((if (c.photo) c.end - drag.end else drag.start - c.start) * perSecond).toFloat()
-        else r = b + ((drag.end - c.end) * perSecond).toFloat()
-        // Dark over what will go, purple over what will come back.
-        if (l > a) drawRect(Color.Black.copy(alpha = 0.65f), Offset(a, 0f), Size(l - a, tall))
-        if (r < b) drawRect(Color.Black.copy(alpha = 0.65f), Offset(r, 0f), Size(b - r, tall))
-        if (l < a) drawRect(Toolz.PurpleDeep.copy(alpha = 0.85f), Offset(l, 0f), Size(a - l, tall))
-        if (r > b) drawRect(Toolz.PurpleDeep.copy(alpha = 0.85f), Offset(b, 0f), Size(r - b, tall))
+        val by = drag.moved * q.perSecond
+        if (drag.left) l += by else r += by
+        fun shade(from: Double, to: Double, color: Color) {
+            if (to > from) drawRect(color, Offset(from.toFloat(), top), Size((to - from).toFloat(), tall))
+        }
+        // Dark over what will go, light over what will come back.
+        shade(a, l, Color.Black.copy(alpha = 0.7f))
+        shade(r, b, Color.Black.copy(alpha = 0.7f))
+        shade(l, a, Color.White.copy(alpha = 0.3f))
+        shade(b, r, Color.White.copy(alpha = 0.3f))
     }
-    drawRoundRect(Toolz.Purple, Offset(l, 0f), Size(max(1f, r - l), tall), round, Stroke(3.dp.toPx()))
-    tab(l, tall, true)
-    tab(r, tall, false)
+    val le = max(l, -out.toDouble()).toFloat()
+    val re = min(r, (size.width + out).toDouble()).toFloat()
+    if (re <= le) return
+    drawRoundRect(Color.White, Offset(le, top), Size(max(1f, re - le), tall), round, Stroke(2.5.dp.toPx()))
+    tab(le, top, tall, true)
+    tab(re, top, tall, false)
 }
 
-private fun DrawScope.tab(x: Float, tall: Float, left: Boolean) {
-    val w = 16.dp.toPx()
-    val h = 40.dp.toPx()
-    val tx = if (left) x - w + 1.5.dp.toPx() else x - 1.5.dp.toPx()
-    drawRoundRect(Toolz.Purple, Offset(tx, (tall - h) / 2), Size(w, h), CornerRadius(7.dp.toPx()))
-    for (d in intArrayOf(-1, 1)) drawRect(
-        Toolz.OnPurple,
-        Offset(tx + w / 2 + d * 2.5.dp.toPx() - 0.75.dp.toPx(), tall / 2 - 8.dp.toPx()),
-        Size(1.5.dp.toPx(), 16.dp.toPx())
+/** The white grip at the end of the current clip. */
+private fun DrawScope.tab(x: Float, top: Float, tall: Float, left: Boolean) {
+    val w = 15.dp.toPx()
+    val tx = if (left) x - w + 1.dp.toPx() else x - 1.dp.toPx()
+    val r = CornerRadius(7.dp.toPx())
+    val none = CornerRadius.Zero
+    val shape = Path().apply {
+        addRoundRect(
+            RoundRect(
+                tx, top, tx + w, top + tall,
+                topLeftCornerRadius = if (left) r else none, bottomLeftCornerRadius = if (left) r else none,
+                topRightCornerRadius = if (left) none else r, bottomRightCornerRadius = if (left) none else r
+            )
+        )
+    }
+    drawPath(shape, Color.White)
+    drawRoundRect(
+        Color(0xFF6A6A75), Offset(tx + w / 2 - 1.25.dp.toPx(), top + tall / 2 - 9.dp.toPx()),
+        Size(2.5.dp.toPx(), 18.dp.toPx()), CornerRadius(1.25.dp.toPx())
     )
 }
 
-private fun DrawScope.songLane(p: Project, left: Double, vis: Double, y: Float) {
+private fun DrawScope.songLane(p: Project, q: Place, y: Float) {
     val s = p.song ?: return
     val tall = SONG.toPx()
-    val a = at(0.0, left, vis)
     val heard = s.pcm.seconds - s.offset
-    val end = if (s.loop) p.seconds else min(p.seconds, heard)
-    val b = at(end, left, vis)
-    if (b <= a) return
-    drawRoundRect(Toolz.PurpleDeep, Offset(a, y), Size(b - a, tall), CornerRadius(6.dp.toPx()))
+    val a = q.x(0.0)
+    val b = q.x(if (s.loop) p.seconds else min(p.seconds, heard))
+    if (b <= a || b < 0 || a > size.width) return
+    val from = max(a, -20.0).toFloat()
+    val to = min(b, size.width + 20.0).toFloat()
+    drawRoundRect(Toolz.PurpleDeep, Offset(from, y), Size(to - from, tall), CornerRadius(6.dp.toPx()))
     if (heard <= 0) return
-    val step = 4.dp.toPx()
-    var x = max(a, 0f) + step
-    while (x < min(b, size.width) - step / 2) {
-        val t = left + (x - EDGE.toPx()) / (size.width - EDGE.toPx() * 2) * vis
+    // Bars are pinned to times, not to the screen, so they slide along with the strip.
+    val step = 4.dp.toPx() / q.perSecond
+    var n = ceil(max(0.0, q.t(0f)) / step).toLong()
+    while (true) {
+        val t = n * step
+        val x = q.x(t).toFloat()
+        if (x > min(to, size.width) - 2.dp.toPx()) break
         val k = ((s.offset + t % heard) * Peaks.PER_SECOND).toInt().coerceIn(0, s.pcm.peaks.size - 1)
+        val span = max(1, (step * Peaks.PER_SECOND).toInt()).coerceAtMost(40)
         var peak = 0f
-        for (j in k..min(k + 6, s.pcm.peaks.size - 1)) peak = max(peak, s.pcm.peaks.peak[j])
+        for (j in k..min(k + span, s.pcm.peaks.size - 1)) peak = max(peak, s.pcm.peaks.peak[j])
         val h = max(1.dp.toPx(), (peak * s.volume).pow(0.7f) * (tall / 2 - 3.dp.toPx()))
-        drawRect(Toolz.PurpleSoft, Offset(x, y + tall / 2 - h), Size(2.dp.toPx(), h * 2))
-        x += step
+        if (x > from + 2.dp.toPx()) drawRect(Toolz.PurpleSoft, Offset(x, y + tall / 2 - h), Size(2.dp.toPx(), h * 2))
+        n++
     }
 }
 
-private fun DrawScope.wordsLane(p: Project, chosen: Long, left: Double, vis: Double, y: Float) {
-    for (c in p.captions) {
-        val a = at(c.from, left, vis)
-        val b = at(min(c.to ?: p.seconds, p.seconds), left, vis)
-        if (b > a) drawRoundRect(
-            if (c.id == chosen) Toolz.PurpleSoft else Toolz.WaveIdle,
-            Offset(a, y), Size(b - a, WORDS.toPx()), CornerRadius(4.dp.toPx())
+private fun DrawScope.wordsLane(row: List<Caption>, total: Double, chosen: Long, q: Place, y: Float, measurer: TextMeasurer) {
+    val tall = WORDS.toPx()
+    for (c in row) {
+        val a = q.x(c.from)
+        val b = q.x(min(c.to ?: total, total))
+        if (b <= a || b < 0 || a > size.width) continue
+        val from = max(a, -20.0).toFloat()
+        val to = min(b, size.width + 20.0).toFloat()
+        val on = c.id == chosen
+        drawRoundRect(
+            if (on) Color.White else Color(0xFF4D4D57), Offset(from, y), Size(to - from - 1.dp.toPx(), tall),
+            CornerRadius(6.dp.toPx())
         )
+        val room = (to - max(from, 0f) - 12.dp.toPx()).toInt()
+        if (room > 14.dp.toPx()) {
+            val t = measurer.measure(
+                c.text.replace('\n', ' ').take(60), TextStyle(if (on) Color(0xFF17171B) else Color.White, 11.sp),
+                overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = room)
+            )
+            clipRect(from, y, to, y + tall) {
+                drawText(t, topLeft = Offset(max(from, 0f) + 6.dp.toPx(), y + (tall - t.size.height) / 2))
+            }
+        }
     }
 }
 
-private fun DrawScope.playhead(t: Double, left: Double, vis: Double) {
-    if (t < left - 1e-6 || t > left + vis + 1e-6) return
-    val x = at(t, left, vis)
-    drawRect(Color.Black.copy(alpha = 0.35f), Offset(x - 2.dp.toPx(), 0f), Size(4.dp.toPx(), size.height))
-    drawRect(Color.White, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
-    drawCircle(Color.White, 5.dp.toPx(), Offset(x, size.height - 5.dp.toPx()))
+private fun DrawScope.playhead() {
+    val x = size.width / 2
+    val top = RULER.toPx() - 5.dp.toPx()
+    val tall = size.height - top - 1.dp.toPx()
+    drawRoundRect(
+        Color.Black.copy(alpha = 0.45f), Offset(x - 2.75.dp.toPx(), top - 1.dp.toPx()),
+        Size(5.5.dp.toPx(), tall + 2.dp.toPx()), CornerRadius(3.dp.toPx())
+    )
+    drawRoundRect(
+        Toolz.Purple, Offset(x - 1.75.dp.toPx(), top), Size(3.5.dp.toPx(), tall), CornerRadius(2.dp.toPx())
+    )
 }

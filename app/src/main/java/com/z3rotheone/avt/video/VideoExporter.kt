@@ -6,14 +6,12 @@ import android.content.Context
 import android.media.metrics.LogSessionId
 import android.net.Uri
 import android.util.Log
-import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.SpeedProvider
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Codec
@@ -110,7 +108,7 @@ class VideoExporter(private val context: Context) {
             else media.setClippingConfiguration(clipping(c))
             EditedMediaItem.Builder(media.build())
                 .setRemoveAudio(true)
-                .setEffects(Effects(emptyList(), listOf<Effect>(Placement(c, p.fill, s.width, s.height))))
+                .setEffects(Effects(emptyList(), pictureEffects(c, p.fill, s.width, s.height)))
                 .apply {
                     if (c.photo) {
                         setFrameRate(s.fps)

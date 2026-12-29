@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.z3rotheone.avt.AppViewModel
+import com.z3rotheone.avt.Page
+import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.Tool
 import com.z3rotheone.avt.media.SavedFile
 
@@ -41,6 +43,9 @@ fun App(vm: AppViewModel) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         vm.load(uris)
     }
+    val picture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.load(listOf(uri))
+    }
     val song = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.editor?.attach(uri)
     }
@@ -56,6 +61,7 @@ fun App(vm: AppViewModel) {
                     Tool.VIDEO -> gallery.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                     )
+                    Tool.PICS -> picture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     else -> one.launch(MEDIA)
                 }
             }
@@ -66,11 +72,19 @@ fun App(vm: AppViewModel) {
 
     val tool = vm.tool
     val editor = vm.editor
-    if (tool == null) HomeScreen(vm, pickers)
-    else if (editor != null) VideoScreen(vm, editor, pickers)
-    else {
-        BackHandler(enabled = vm.busy == null) { vm.goHome() }
-        if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
+    val pics = vm.pics
+    when {
+        tool == null -> when (vm.page) {
+            Page.HOME -> HomeScreen(vm, pickers)
+            Page.AUDIO -> AudioScreen(vm, pickers)
+            Page.SAVED -> SavedScreen(vm, pickers)
+        }
+        editor != null -> SideTheme(Side.VIDEO) { VideoScreen(vm, editor, pickers) }
+        pics != null -> SideTheme(Side.PICS) { PicScreen(vm, pics, pickers) }
+        else -> {
+            BackHandler(enabled = vm.busy == null) { vm.leaveTool() }
+            if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
+        }
     }
 
     vm.result?.let { ResultSheet(vm, it) }
@@ -124,8 +138,8 @@ fun playOutside(context: Context, vm: AppViewModel, f: SavedFile) {
     val i = Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
-        context.startActivity(Intent.createChooser(i, "Play with"))
+        context.startActivity(Intent.createChooser(i, if (f.isPicture) "Open with" else "Play with"))
     } catch (e: Exception) {
-        vm.message = "No app on your phone could play this file."
+        vm.message = "No app on your phone could open this file."
     }
 }

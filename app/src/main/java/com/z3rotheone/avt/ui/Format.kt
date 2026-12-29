@@ -14,6 +14,12 @@ fun clock(sec: Double, tenths: Boolean = true): String {
     return if (tenths) "$base.${t % 10}" else base
 }
 
+/** With hundredths, for lining up a cut: 83.42 -> "1:23.42". */
+fun fineClock(sec: Double): String {
+    val t = (sec * 100).roundToLong()
+    return "${clock((t / 100).toDouble(), false)}.${String.format(Locale.US, "%02d", t % 100)}"
+}
+
 /** Reads "83.4", "1:23.4" or "1:02:03". Null if it isn't a time. */
 fun parseClock(text: String): Double? {
     val parts = text.trim().replace(',', '.').split(':')

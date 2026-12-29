@@ -2,6 +2,7 @@ package com.z3rotheone.avt.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -75,7 +79,7 @@ fun <T> Choices(options: List<T>, selected: T?, label: (T) -> String, onPick: (T
             Box(
                 Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (on) Toolz.Purple else Toolz.PanelHigh)
+                    .background(if (on) MaterialTheme.colorScheme.primary else Toolz.PanelHigh)
                     .clickable(role = Role.RadioButton) { onPick(o) }
                     .semantics { this.selected = on }
                     .heightIn(min = 44.dp)
@@ -85,11 +89,51 @@ fun <T> Choices(options: List<T>, selected: T?, label: (T) -> String, onPick: (T
                 Text(
                     label(o),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (on) Toolz.OnPurple else Toolz.Text
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else Toolz.Text
                 )
             }
         }
     }
+}
+
+/** Pick-one buttons in a single line that scrolls sideways, for where height is tight. */
+@Composable
+fun <T> ChoiceStrip(options: List<T>, selected: T?, label: (T) -> String, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { o ->
+            val on = o == selected
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else Toolz.PanelHigh)
+                    .clickable(role = Role.RadioButton) { onPick(o) }
+                    .semantics { this.selected = on }
+                    .heightIn(min = 42.dp)
+                    .padding(horizontal = 15.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label(o), maxLines = 1, softWrap = false,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else Toolz.Text
+                )
+            }
+        }
+    }
+}
+
+/** The one button on a screen that finishes the job. Always purple, whichever side it is on. */
+@Composable
+fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick, modifier.heightIn(min = 54.dp), enabled = enabled, shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Toolz.Purple, contentColor = Toolz.OnPurple)
+    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
 }
 
 @Composable
@@ -108,7 +152,7 @@ fun SliderRow(
             Text(
                 readout,
                 style = MaterialTheme.typography.titleSmall.merge(Digits),
-                color = Toolz.PurpleSoft
+                color = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }
         ToolzSlider(value, range, title, steps, onDone, onChange)
@@ -132,10 +176,10 @@ fun ToolzSlider(
         steps = steps,
         modifier = Modifier.semantics { contentDescription = name },
         colors = SliderDefaults.colors(
-            thumbColor = Toolz.Purple,
-            activeTrackColor = Toolz.Purple,
+            thumbColor = MaterialTheme.colorScheme.primary,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
             inactiveTrackColor = Toolz.PanelHigh,
-            activeTickColor = Toolz.OnPurple,
+            activeTickColor = MaterialTheme.colorScheme.onPrimary,
             inactiveTickColor = Toolz.TextDim
         )
     )

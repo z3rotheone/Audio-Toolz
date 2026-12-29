@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.z3rotheone.avt.AppViewModel
+import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.video.Plan
 import com.z3rotheone.avt.video.SizeCap
 import com.z3rotheone.avt.video.VideoEditor
@@ -119,20 +118,16 @@ fun VideoSaveSheet(vm: AppViewModel, ed: VideoEditor, pickers: Pickers, onClose:
                 Column(Modifier.weight(1f)) {
                     Text("Saves to", style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
                     Text(
-                        if (vm.hasCustomFolder) vm.folderLabel else vm.storage.folderLabel(video = true),
+                        if (vm.hasCustomFolder) vm.folderLabel else vm.storage.folderLabel(Side.VIDEO),
                         style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                 }
                 TextButton(pickers.pickFolder) { Text("Change folder") }
             }
-            Button(
-                onClick = { spec?.let { onClose(); ed.save(name, cap, it) } },
-                enabled = name.isNotBlank() && spec != null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) { Text("Save video", style = MaterialTheme.typography.titleMedium) }
+            MainButton(
+                "Save video", { spec?.let { onClose(); ed.save(name, cap, it) } },
+                Modifier.fillMaxWidth(), enabled = name.isNotBlank() && spec != null
+            )
         }
     }
 }
@@ -142,7 +137,7 @@ private fun SizeButton(c: SizeCap, on: Boolean, modifier: Modifier, onClick: () 
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (on) Toolz.Purple else Toolz.PanelHigh)
+            .background(if (on) MaterialTheme.colorScheme.primary else Toolz.PanelHigh)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { selected = on }
             .padding(vertical = 18.dp),
@@ -150,7 +145,7 @@ private fun SizeButton(c: SizeCap, on: Boolean, modifier: Modifier, onClick: () 
     ) {
         Text(
             c.label, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-            color = if (on) Toolz.OnPurple else Toolz.Text
+            color = if (on) MaterialTheme.colorScheme.onPrimary else Toolz.Text
         )
     }
 }

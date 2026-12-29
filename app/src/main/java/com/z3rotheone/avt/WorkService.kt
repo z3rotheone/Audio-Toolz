@@ -18,7 +18,7 @@ class WorkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Working on audio", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, "Working on a file", NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -27,7 +27,7 @@ class WorkService : Service() {
         val note = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_play)
             .setContentTitle("AVT")
-            .setContentText("Working on your audio…")
+            .setContentText("Working on your file…")
             .setProgress(0, 0, true)
             .setOngoing(true)
             .setContentIntent(open)

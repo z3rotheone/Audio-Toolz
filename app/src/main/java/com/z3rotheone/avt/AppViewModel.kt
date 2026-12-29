@@ -31,6 +31,7 @@ import com.z3rotheone.avt.media.Quality
 import com.z3rotheone.avt.media.Renderer
 import com.z3rotheone.avt.media.SavedFile
 import com.z3rotheone.avt.media.Storage
+import com.z3rotheone.avt.pics.PicEditor
 import com.z3rotheone.avt.video.VideoEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +45,17 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.max
 
-enum class Tool(val title: String, val blurb: String) {
+/** The three buttons on the home screen. */
+enum class Side(val label: String, val blurb: String) {
+    AUDIO("Audio", "Trim, merge, pitch, reverb and more"),
+    VIDEO("Video", "Cut, crop, join, add music and text"),
+    PICS("Pics", "Crop, flip, filters and text")
+}
+
+/** What shows when no tool is open. */
+enum class Page { HOME, AUDIO, SAVED }
+
+enum class Tool(val title: String, val blurb: String, val side: Side = Side.AUDIO) {
     TRIM("Trim", "Keep the part you want"),
     MERGE("Merge", "Join files into one"),
     SPLIT("Split", "Break one file into pieces"),
@@ -53,7 +64,8 @@ enum class Tool(val title: String, val blurb: String) {
     REVERB("Reverb", "Add room and echo"),
     NOISE("Noise reduction", "Clean up hiss and hum"),
     EXTRACT("Video to audio", "Save a video's sound"),
-    VIDEO("Video editor", "Cut, join, resize, and add music or text");
+    VIDEO("Video editor", "Cut, crop, join, add music and text", Side.VIDEO),
+    PICS("Photo editor", "Crop, flip, filters and text", Side.PICS);
 
     /** Tools where you can flip between the original and the changed sound. */
     val canCompare: Boolean get() = this == PITCH || this == SPEED || this == REVERB || this == NOISE
@@ -63,7 +75,7 @@ class LoadedFile(val uri: Uri, val name: String, val clip: PcmClip, val canCopy:
     val baseName: String get() = name.substringBeforeLast('.').ifBlank { "audio" }
 }
 
-data class Incoming(val uri: Uri, val name: String)
+data class Incoming(val uri: Uri, val name: String, val side: Side)
 
 class Busy(val label: String, val progress: Float)
 
@@ -71,7 +83,7 @@ class SaveResult(
     val files: List<SavedFile>,
     val folder: String,
     val usedFallback: Boolean,
-    /** Extra detail for videos, such as "1080p  ·  30 FPS". */
+    /** Extra detail for videos and pictures, such as "1080p  ·  30 FPS" or "3000 x 4000". */
     val note: String? = null
 )
 
@@ -98,6 +110,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val counter = AtomicInteger()
 
     // ---- What's on screen ----
+    var page by mutableStateOf(Page.HOME)
     var tool by mutableStateOf<Tool?>(null)
         private set
     var file by mutableStateOf<LoadedFile?>(null)
@@ -119,6 +132,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The video editor, while that tool is open. */
     var editor by mutableStateOf<VideoEditor?>(null)
+        private set
+
+    /** The photo editor, while that is open. */
+    var pics by mutableStateOf<PicEditor?>(null)
         private set
 
     // ---- Preview ----
@@ -240,24 +257,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         closeFiles()
         resetSettings()
         if (t == Tool.VIDEO) editor = VideoEditor(this)
+        if (t == Tool.PICS) pics = PicEditor(this)
         tool = t
+        // Where Back goes from here.
+        page = if (t.side == Side.AUDIO) Page.AUDIO else Page.HOME
         val waiting = incoming
         incoming = null
         if (waiting != null) load(listOf(waiting.uri))
         return waiting
     }
 
-    fun goHome() {
+    /** Closes the open tool and goes back to where it was opened from. */
+    fun leaveTool() {
         cancelWork()
         closeFiles()
         tool = null
         result = null
     }
 
+    fun goHome() {
+        leaveTool()
+        page = Page.HOME
+        // Only a video still has a choice to make there.
+        if (incoming?.side != Side.VIDEO) incoming = null
+    }
+
+    /** Takes a file from somewhere else and goes to the part of the app that can use it. */
     fun offer(uri: Uri) {
         goHome()
-        incoming = Incoming(uri, storage.displayName(uri) ?: "Your file")
+        val f = Incoming(uri, storage.displayName(uri) ?: "Your file", Storage.sideOf(storage.typeOf(uri)))
+        incoming = f
+        when (f.side) {
+            Side.AUDIO -> page = Page.AUDIO
+            // A video can be edited or just used for its sound, so home asks which.
+            Side.VIDEO -> Unit
+            Side.PICS -> open(Tool.PICS)
+        }
     }
+
 
     fun dismissIncoming() {
         incoming = null
@@ -270,6 +307,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun closeFiles() {
         editor?.close()
         editor = null
+        pics = null
         learnJob?.cancel()
         player.unload()
         playing = false
@@ -303,6 +341,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (uris.isEmpty()) return
         if (t == Tool.VIDEO) {
             editor?.add(uris)
+            return
+        }
+        if (t == Tool.PICS) {
+            pics?.open(uris.first())
             return
         }
         val merge = t == Tool.MERGE
@@ -766,7 +808,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (saved.isNotEmpty()) recent = storage.recent()
             }
-            result = SaveResult(saved, if (fallback) Storage.DEFAULT_LABEL else folderLabel, fallback)
+            result = SaveResult(saved, if (fallback) Storage.defaultLabel(Side.AUDIO) else folderLabel, fallback)
         }
     }
 
@@ -791,6 +833,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Tool.TRIM -> file != null && trimmedSeconds >= 0.05
             Tool.NOISE -> file != null && noiseReady
             Tool.VIDEO -> editor?.project?.clips?.isNotEmpty() == true
+            Tool.PICS -> pics?.photo != null
             null -> false
             else -> file != null
         }

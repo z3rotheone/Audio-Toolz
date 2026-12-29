@@ -1,315 +1,280 @@
 package com.z3rotheone.avt.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallMerge
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
-import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.SurroundSound
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.z3rotheone.avt.AppViewModel
+import com.z3rotheone.avt.Page
+import com.z3rotheone.avt.R
+import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.Tool
-import com.z3rotheone.avt.media.SavedFile
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.sqrt
 
-val Tool.icon: ImageVector
+val Side.icon: ImageVector
     get() = when (this) {
-        Tool.TRIM -> Icons.Rounded.ContentCut
-        Tool.MERGE -> Icons.AutoMirrored.Rounded.CallMerge
-        Tool.SPLIT -> Icons.AutoMirrored.Rounded.CallSplit
-        Tool.PITCH -> Icons.Rounded.SwapVert
-        Tool.SPEED -> Icons.Rounded.Speed
-        Tool.REVERB -> Icons.Rounded.SurroundSound
-        Tool.NOISE -> Icons.Rounded.AutoFixHigh
-        Tool.EXTRACT -> Icons.Rounded.VideoFile
-        Tool.VIDEO -> Icons.Rounded.Movie
+        Side.AUDIO -> Icons.Rounded.GraphicEq
+        Side.VIDEO -> Icons.Rounded.Movie
+        Side.PICS -> Icons.Rounded.Image
     }
 
+/** Three buttons, one for each side of the app. */
 @Composable
 fun HomeScreen(vm: AppViewModel, pickers: Pickers) {
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
-    val dir = LocalLayoutDirection.current
-    val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan) =
-        { GridItemSpan(maxLineSpan) }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(158.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Toolz.Bg),
-        contentPadding = PaddingValues(
-            start = 16.dp + insets.calculateStartPadding(dir),
-            end = 16.dp + insets.calculateEndPadding(dir),
-            top = 20.dp + insets.calculateTopPadding(),
-            bottom = 24.dp + insets.calculateBottomPadding()
-        ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(span = full) { Brand() }
-        vm.update?.let { u ->
-            item(span = full) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Toolz.PurpleDeep)
-                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Update ready", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Version ${u.name}",
-                            style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.PurpleSoft
-                        )
-                    }
-                    Button(vm::installUpdate) { Text("Update") }
-                }
-            }
-        }
-        vm.incoming?.let { f ->
-            item(span = full) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Toolz.PurpleDeep)
-                        .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            f.name, style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1, overflow = TextOverflow.MiddleEllipsis
-                        )
-                        Text(
-                            "Pick a tool to use on it",
-                            style = MaterialTheme.typography.bodySmall, color = Toolz.PurpleSoft
-                        )
-                    }
-                    IconButton(vm::dismissIncoming) { Icon(Icons.Rounded.Close, "Don't use this file") }
-                }
-            }
-        }
-        items(Tool.entries - Tool.VIDEO) { t ->
-            ToolCard(t) { if (vm.open(t) == null) pickers.pickFor(t) }
-        }
-        item(span = full) {
-            WideCard(Tool.VIDEO) { if (vm.open(Tool.VIDEO) == null) pickers.pickFor(Tool.VIDEO) }
-        }
-        item(span = full) { FolderCard(vm, pickers) }
-        if (vm.recent.isNotEmpty()) {
-            item(span = full) {
-                Text(
-                    "Saved lately",
-                    Modifier.padding(top = 12.dp),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            items(vm.recent, span = { GridItemSpan(maxLineSpan) }) { RecentRow(vm, it) }
-        }
-        item(span = full) {
-            Row(
-                Modifier.padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "AVT ${vm.updater.versionName}", Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.TextDim
-                )
-                TextButton({ vm.checkForUpdate() }, enabled = !vm.checkingForUpdate) {
-                    Text(if (vm.checkingForUpdate) "Checking…" else "Check for updates")
-                }
+    val go: (Side) -> Unit = { s ->
+        when (s) {
+            // Keeps a waiting file, so the next tool picked opens it.
+            Side.AUDIO -> vm.page = Page.AUDIO
+            Side.VIDEO -> if (vm.open(Tool.VIDEO) == null) pickers.pickFor(Tool.VIDEO)
+            Side.PICS -> {
+                vm.dismissIncoming()
+                vm.open(Tool.PICS)
+                pickers.pickFor(Tool.PICS)
             }
         }
     }
-}
-
-@Composable
-private fun Brand() {
-    Row(
-        Modifier.padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF5A25B0), Color(0xFF2B0F5E)))),
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(32.dp), tint = Color(0xFFEDE4FF)) }
-        Column {
-            Text("AVT", style = MaterialTheme.typography.headlineMedium)
-            Text("Audio Video Toolz", style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim)
-        }
-    }
-}
-
-@Composable
-private fun ToolCard(tool: Tool, onClick: () -> Unit) {
     Column(
         Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
-            .clickable(onClick = onClick)
-            .heightIn(min = 138.dp)
-            .fillMaxWidth()
-            .padding(16.dp)
+            .fillMaxSize()
+            .background(Toolz.Bg)
+            .safeDrawingPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        IconTile(tool.icon)
-        Text(
-            tool.title, Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
-        Text(tool.blurb, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
-    }
-}
-
-@Composable
-private fun WideCard(tool: Tool, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        IconTile(tool.icon)
-        Column {
-            Text(tool.title, style = MaterialTheme.typography.titleMedium)
-            Text(tool.blurb, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
+        Brand(vm.updater.versionName)
+        vm.update?.let { u ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Toolz.PurpleDeep)
+                    .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Update ready", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Version ${u.name}",
+                        style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.PurpleSoft
+                    )
+                }
+                Button(vm::installUpdate) { Text("Update") }
+            }
+        }
+        vm.incoming?.let { Waiting(it.name, "Edit it in Video, or use its sound in Audio", vm::dismissIncoming) }
+        Side.entries.forEach { s -> SideButton(s, Modifier.weight(1f)) { go(s) } }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ vm.page = Page.SAVED }) {
+                Icon(Icons.Rounded.Folder, null, Modifier.size(20.dp))
+                Text("Saved files", Modifier.padding(start = 8.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton({ vm.checkForUpdate() }, enabled = !vm.checkingForUpdate) {
+                Text(if (vm.checkingForUpdate) "Checking…" else "Check for updates")
+            }
         }
     }
 }
 
 @Composable
-fun FolderCard(vm: AppViewModel, pickers: Pickers) {
+private fun Brand(version: String) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
-            .clickable(onClickLabel = "Change save folder") { pickers.pickFolder() }
-            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Icon(Icons.Rounded.Folder, null, tint = Toolz.Purple)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = 14.dp)
-        ) {
-            Text("Save folder", style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
+        Image(painterResource(R.drawable.avt_logo), "AVT", Modifier.size(92.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                vm.folderLabel, style = MaterialTheme.typography.titleSmall,
-                maxLines = 2, overflow = TextOverflow.Ellipsis
+                "Audio Video Toolz",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                maxLines = 2
+            )
+            Text(
+                "Version $version",
+                style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.TextDim
             )
         }
-        if (vm.hasCustomFolder) TextButton(vm::useDefaultFolder) { Text("Reset") }
-        TextButton(pickers.pickFolder) { Text("Change") }
     }
 }
 
+/** A file from another app, waiting to be used. */
 @Composable
-private fun RecentRow(vm: AppViewModel, f: SavedFile) {
-    val context = LocalContext.current
-    var menu by remember { mutableStateOf(false) }
+fun Waiting(name: String, hint: String, onDismiss: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Toolz.Panel)
-            .clickable(onClickLabel = "Play") { playOutside(context, vm, f) }
-            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            .background(Toolz.PurpleDeep)
+            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val video = f.mime.startsWith("video/")
-        Icon(if (video) Icons.Rounded.Movie else Icons.Rounded.MusicNote, null, tint = Toolz.Purple)
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp)
-        ) {
-            Text(
-                f.name, style = MaterialTheme.typography.titleSmall,
-                maxLines = 1, overflow = TextOverflow.MiddleEllipsis
-            )
-            Text(
-                "${clock(f.seconds, false)}  ·  ${fileSize(f.bytes)}",
-                style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.TextDim
-            )
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = Toolz.PurpleSoft)
         }
-        IconButton({ menu = true }) {
-            Icon(Icons.Rounded.MoreVert, "More for ${f.name}")
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(
-                    { Text("Play") }, { menu = false; playOutside(context, vm, f) },
-                    leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) }
+        IconButton(onDismiss) { Icon(Icons.Rounded.Close, "Don't use this file") }
+    }
+}
+
+@Composable
+private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
+    val t = side.tint
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(t.deep.copy(alpha = 0.75f), Toolz.Panel)))
+            .border(1.dp, Brush.verticalGradient(listOf(t.main.copy(alpha = 0.45f), t.main.copy(alpha = 0.08f))), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Canvas(Modifier.fillMaxSize()) { art(side, t.main) }
+        Row(
+            Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.72f)
+                .padding(start = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(60.dp)
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(t.main),
+                contentAlignment = Alignment.Center
+            ) { Icon(side.icon, null, Modifier.size(34.dp), tint = t.on) }
+            Column {
+                Text(
+                    side.label, color = t.main,
+                    style = MaterialTheme.typography.headlineMedium
                 )
-                ShareTo.entries.forEach { to ->
-                    DropdownMenuItem({ Text(to.label) }, { menu = false; sendTo(context, vm, listOf(f), to) })
-                }
-                DropdownMenuItem({ Text("More apps") }, { menu = false; share(context, vm, listOf(f)) })
-                DropdownMenuItem({ Text("Edit with a tool") }, { menu = false; vm.editRecent(f) })
-                DropdownMenuItem({ Text("Take off this list") }, { menu = false; vm.forgetRecent(f) })
+                Text(side.blurb, style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim)
             }
         }
     }
 }
+
+/** The pictures on the buttons, after the three letters of the logo: a sound wave, film and a shutter. */
+private fun DrawScope.art(side: Side, ink: Color) {
+    val r = (size.height * 0.36f).coerceAtMost(size.width * 0.2f)
+    val c = Offset(size.width - r * 0.98f, size.height / 2)
+    when (side) {
+        Side.AUDIO -> {
+            val gap = 9.dp.toPx()
+            val n = (r * 2.3f / gap).toInt()
+            for (i in 0..n) {
+                val x = size.width - 12.dp.toPx() - i * gap
+                val at = i.toFloat() / n
+                val swell = exp(-((at - 0.45f) * (at - 0.45f)) * 9f)
+                val tall = r * (0.12f + swell * (0.55f + 0.42f * sin(i * 2.1f + 0.6f)))
+                drawLine(
+                    ink.copy(alpha = 0.62f * (1 - at * 0.75f)), Offset(x, c.y - tall), Offset(x, c.y + tall),
+                    4.dp.toPx(), StrokeCap.Round
+                )
+            }
+        }
+        Side.VIDEO -> {
+            rotate(14f, c) {
+                val w = r * 0.9f
+                val left = c.x - w / 2
+                drawRect(ink.copy(alpha = 0.13f), Offset(left, -size.height), Size(w, size.height * 3))
+                val hole = w * 0.13f
+                var y = -size.height * 0.4f
+                while (y < size.height * 1.4f) {
+                    for (x in floatArrayOf(left + hole * 0.45f, left + w - hole * 1.45f)) drawRoundRect(
+                        ink.copy(alpha = 0.34f), Offset(x, y), Size(hole, hole * 1.25f), CornerRadius(hole * 0.25f)
+                    )
+                    y += hole * 2.3f
+                }
+            }
+            val p = r * 0.42f
+            val play = Path().apply {
+                moveTo(c.x - p * 0.62f, c.y - p)
+                lineTo(c.x + p, c.y)
+                lineTo(c.x - p * 0.62f, c.y + p)
+                close()
+            }
+            drawPath(play, ink.copy(alpha = 0.9f))
+            drawPath(play, ink.copy(alpha = 0.9f), style = Stroke(p * 0.32f, join = StrokeJoin.Round))
+        }
+        Side.PICS -> {
+            val ring = r * 0.86f
+            val open = ring * 0.46f
+            val line = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(ink.copy(alpha = 0.10f), ring, c)
+            drawCircle(ink.copy(alpha = 0.65f), ring, c, style = line)
+            // Each blade edge runs along one side of the opening and on to the rim.
+            for (k in 0 until 6) {
+                val a = Offset(c.x + open * cos(k * PI / 3).toFloat(), c.y + open * sin(k * PI / 3).toFloat())
+                val b = Offset(c.x + open * cos((k + 1) * PI / 3).toFloat(), c.y + open * sin((k + 1) * PI / 3).toFloat())
+                val long = hypot(b.x - a.x, b.y - a.y)
+                val d = Offset((b.x - a.x) / long, (b.y - a.y) / long)
+                val f = Offset(a.x - c.x, a.y - c.y)
+                val along = f.x * d.x + f.y * d.y
+                val reach = -along + sqrt(along * along - (f.x * f.x + f.y * f.y - ring * ring))
+                drawLine(
+                    ink.copy(alpha = 0.65f), a, Offset(a.x + d.x * reach, a.y + d.y * reach),
+                    3.dp.toPx(), StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
+/** Space at the end of a scrolling page, so the last thing on it clears the bottom of the screen. */
+@Composable
+fun EndSpace() = Spacer(Modifier.height(16.dp))

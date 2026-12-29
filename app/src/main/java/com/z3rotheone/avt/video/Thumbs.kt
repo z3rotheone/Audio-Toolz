@@ -10,77 +10,154 @@ import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
 
-/** Small pictures for the timeline, and full photos for the preview, loaded in the background. */
+/**
+ * Small pictures for the timeline, and full photos for the preview. A few from all over each
+ * video load at the start. The rest load as they are looked at, finer the further in the
+ * timeline is zoomed, so that zooming in really shows the moment you are cutting at.
+ */
 class Thumbs(private val context: Context, private val scope: CoroutineScope, private val probe: VideoProbe) {
-    private val small = mutableStateMapOf<Pair<Uri, Int>, ImageBitmap>()
+    /** Picture number [n] of a video, counting in steps of [Zoom.seconds] of [level]. */
+    private data class Key(val uri: Uri, val level: Int, val n: Int)
+
+    private val small = mutableStateMapOf<Key, ImageBitmap>()
     private val photos = mutableStateMapOf<Uri, ImageBitmap>()
-    private val jobs = HashMap<Uri, Job>()
+    private val films = HashMap<Uri, Clip>()
+    private val asked = HashSet<Uri>()
+    private val failed = HashSet<Key>()
 
-    private fun count(c: Clip) = if (c.photo) 1 else ceil(c.length).toInt().coerceIn(3, MOST)
+    /** On screen and missing, most recently looked at last. */
+    private val wanted = ArrayDeque<Key>()
+    private val rough = ArrayDeque<Key>()
+    private val fine = ArrayDeque<Key>() // the loaded ones that can be dropped again, oldest first
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private var worker: Job? = null
 
-    /** The nearest picture that has loaded for this moment of the source. */
-    fun at(c: Clip, sec: Double): ImageBitmap? {
-        if (c.photo) return small[c.uri to 0]
-        val n = count(c)
-        val want = (sec / c.length * n).toInt().coerceIn(0, n - 1)
-        for (d in 0 until n) {
-            small[c.uri to want - d]?.let { return it }
-            small[c.uri to want + d]?.let { return it }
+    private fun key(c: Clip, sec: Double, level: Int): Key {
+        val step = Zoom.seconds(level)
+        val last = max(0, ceil(c.length / step).toInt() - 1)
+        return Key(c.uri, level, floor(sec / step).toInt().coerceIn(0, last))
+    }
+
+    /** The level the first rough set is loaded at. Never finer than a second, which is quick to read. */
+    private fun base(c: Clip) = Zoom.level(c.length / 24).coerceAtLeast(0)
+
+    /**
+     * The best picture there is for this moment of the source, when pictures sit [apart] seconds
+     * from each other on screen. Asks for the right one if it hasn't loaded yet.
+     */
+    fun at(c: Clip, sec: Double, apart: Double): ImageBitmap? {
+        if (c.photo) return small[Key(c.uri, 0, 0)]
+        val level = Zoom.level(apart)
+        val k = key(c, sec, level)
+        small[k]?.let { return it }
+        want(k)
+        for (l in level + 1..Zoom.COARSEST) small[key(c, sec, l)]?.let { return it }
+        for (l in level - 1 downTo Zoom.FINEST) small[key(c, sec, l)]?.let { return it }
+        val near = key(c, sec, base(c))
+        for (d in 1..60) {
+            small[near.copy(n = near.n - d)]?.let { return it }
+            small[near.copy(n = near.n + d)]?.let { return it }
         }
         return null
+    }
+
+    private fun want(k: Key) {
+        if (k in failed || k.uri !in films) return
+        if (wanted.lastOrNull() == k) return
+        wanted.remove(k)
+        wanted.addLast(k)
+        // Whatever scrolled past long ago isn't worth loading any more.
+        if (wanted.size > 48) wanted.removeFirst()
+        wake.trySend(Unit)
     }
 
     fun photo(c: Clip): ImageBitmap? = photos[c.uri]
 
     fun load(c: Clip) {
-        if (jobs.containsKey(c.uri)) return
-        jobs[c.uri] = scope.launch {
-            if (c.photo) {
+        if (!asked.add(c.uri)) return
+        if (c.photo) {
+            scope.launch {
                 val big = withContext(Dispatchers.IO) { probe.loadPhoto(c.uri, 1600) } ?: return@launch
                 photos[c.uri] = big.asImageBitmap()
-                val h = HEIGHT
-                val w = (h * big.width / big.height).coerceAtLeast(1)
-                small[c.uri to 0] = Bitmap.createScaledBitmap(big, w, h, true).asImageBitmap()
-                return@launch
+                val w = (HEIGHT * big.width / big.height).coerceAtLeast(1)
+                small[Key(c.uri, 0, 0)] = Bitmap.createScaledBitmap(big, w, HEIGHT, true).asImageBitmap()
             }
-            val n = count(c)
-            // Every fourth one first, so the strip fills in evenly.
-            val order = (0 until n).sortedBy { if (it % 4 == 0) 0 else if (it % 2 == 0) 1 else 2 }
-            withContext(Dispatchers.IO) {
-                val m = MediaMetadataRetriever()
-                try {
-                    m.setDataSource(context, c.uri)
-                    for (i in order) {
-                        if (!isActive) break
-                        val us = ((i + 0.5) * c.length / n * 1_000_000).toLong()
-                        val w = (HEIGHT * c.width / c.height).coerceIn(16, 480)
-                        val b = m.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, HEIGHT)
-                            ?: continue
-                        withContext(Dispatchers.Main) { small[c.uri to i] = b.asImageBitmap() }
-                    }
-                } catch (e: Exception) {
-                    // The timeline just stays plain for this clip.
-                } finally {
-                    m.release()
-                }
-            }
+            return
+        }
+        films[c.uri] = c
+        val level = base(c)
+        val n = ceil(c.length / Zoom.seconds(level)).toInt().coerceAtLeast(1)
+        // Every fourth one first, so the strip fills in evenly.
+        (0 until n).sortedBy { if (it % 4 == 0) 0 else if (it % 2 == 0) 1 else 2 }
+            .forEach { rough.addLast(Key(c.uri, level, it)) }
+        if (worker == null) worker = scope.launch { work() }
+        wake.trySend(Unit)
+    }
+
+    private fun next(): Key? {
+        while (true) {
+            val k = wanted.removeLastOrNull() ?: rough.removeFirstOrNull() ?: return null
+            if (k !in small && k !in failed) return k
         }
     }
 
+    private suspend fun work() {
+        val open = LinkedHashMap<Uri, MediaMetadataRetriever>()
+        try {
+            for (ping in wake) while (true) {
+                val k = next() ?: break
+                val c = films[k.uri] ?: continue
+                val b = withContext(Dispatchers.IO) { runCatching { read(open, c, k) }.getOrNull() }
+                if (b == null) {
+                    failed += k
+                    continue
+                }
+                small[k] = b.asImageBitmap()
+                if (k.level != base(c)) {
+                    fine.addLast(k)
+                    if (fine.size > MOST) small.remove(fine.removeFirst())
+                }
+            }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { open.values.forEach { runCatching { it.release() } } }
+        }
+    }
+
+    private fun read(open: LinkedHashMap<Uri, MediaMetadataRetriever>, c: Clip, k: Key): Bitmap? {
+        val m = open[c.uri] ?: MediaMetadataRetriever().also {
+            it.setDataSource(context, c.uri)
+            // A few files stay open, because opening one takes longer than reading a picture.
+            if (open.size >= 3) open.remove(open.keys.first())?.release()
+            open[c.uri] = it
+        }
+        val step = Zoom.seconds(k.level)
+        val us = (((k.n + 0.5) * step).coerceAtMost(max(0.0, c.length - 0.05)) * 1_000_000).toLong()
+        val w = (HEIGHT * c.width / c.height).coerceIn(16, 480)
+        // Far out, the nearest frame that stands on its own will do and is much quicker.
+        val exact = if (step < 1) m.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST, w, HEIGHT) else null
+        return exact ?: m.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, HEIGHT)
+    }
+
     fun clear() {
-        jobs.values.forEach { it.cancel() }
-        jobs.clear()
+        worker?.cancel()
+        wanted.clear()
+        rough.clear()
         small.clear()
         photos.clear()
     }
 
     private companion object {
-        const val MOST = 40
-        const val HEIGHT = 120
+        const val HEIGHT = 132
+
+        /** How many of the finer pictures to hold on to: a few dozen screens' worth. */
+        const val MOST = 260
     }
 }

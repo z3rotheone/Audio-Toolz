@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.z3rotheone.avt.Side
 
 object Toolz {
     val Bg = Color(0xFF1B1B1F)
@@ -25,6 +26,17 @@ object Toolz {
     val TextDim = Color(0xFFB0ADBC)
     val WaveIdle = Color(0xFF5A5866)
 }
+
+/** One side's own colour, for its tools, sliders and picked choices. */
+class Tint(val main: Color, val on: Color, val soft: Color, val deep: Color)
+
+/** Audio is purple and video is white. Pics sits in between. */
+val Side.tint: Tint
+    get() = when (this) {
+        Side.AUDIO -> Tint(Toolz.Purple, Toolz.OnPurple, Toolz.PurpleSoft, Toolz.PurpleDeep)
+        Side.VIDEO -> Tint(Color.White, Color(0xFF17171B), Color.White, Color(0xFF4D4D57))
+        Side.PICS -> Tint(Toolz.PurpleSoft, Toolz.OnPurple, Color(0xFFEADFFF), Color(0xFF4A4163))
+    }
 
 private val scheme = darkColorScheme(
     primary = Toolz.Purple,
@@ -59,6 +71,20 @@ private val type = Typography().run {
         titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
         titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
         labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    )
+}
+
+/** Gives everything inside the colour of its side of the app. */
+@Composable
+fun SideTheme(side: Side, content: @Composable () -> Unit) {
+    val t = side.tint
+    MaterialTheme(
+        colorScheme = scheme.copy(
+            primary = t.main, onPrimary = t.on, primaryContainer = t.deep, onPrimaryContainer = t.soft,
+            secondary = t.soft, onSecondary = t.on, secondaryContainer = t.deep, onSecondaryContainer = t.soft,
+            tertiary = t.main
+        ),
+        content = content
     )
 }
 

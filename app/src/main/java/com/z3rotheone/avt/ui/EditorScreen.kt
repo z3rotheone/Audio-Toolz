@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -82,7 +80,7 @@ fun ToolFrame(
             TopAppBar(
                 title = { Text(tool.title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
-                    IconButton(vm::goHome) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    IconButton(vm::leaveTool) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Toolz.Bg)
             )
@@ -95,14 +93,7 @@ fun ToolFrame(
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                Button(
-                    onClick = { vm.pause(); saving = true },
-                    enabled = vm.canSave,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    shape = RoundedCornerShape(16.dp)
-                ) { Text(saveLabel, style = MaterialTheme.typography.titleMedium) }
+                MainButton(saveLabel, { vm.pause(); saving = true }, Modifier.fillMaxWidth(), enabled = vm.canSave)
             }
         }
     ) { pad ->
@@ -129,9 +120,7 @@ fun EmptyState(text: String, button: String, onPick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = Toolz.TextDim, textAlign = TextAlign.Center)
-        Button(onPick, Modifier.height(54.dp), shape = RoundedCornerShape(16.dp)) {
-            Text(button, style = MaterialTheme.typography.titleMedium)
-        }
+        MainButton(button, onPick)
     }
 }
 
@@ -194,7 +183,7 @@ fun EditorScreen(vm: AppViewModel, tool: Tool, pickers: Pickers) {
                     style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim
                 )
             }
-            Tool.MERGE, Tool.VIDEO -> Unit
+            Tool.MERGE, Tool.VIDEO, Tool.PICS -> Unit
         }
     }
 }
@@ -297,7 +286,7 @@ fun TimeRow(label: String, value: Double, onChange: (Double) -> Unit, onHere: ()
                 .clickable(onClickLabel = "Type a time") { typing = true }
                 .padding(horizontal = 6.dp, vertical = 12.dp),
             style = MaterialTheme.typography.titleMedium.merge(Digits),
-            color = Toolz.PurpleSoft
+            color = MaterialTheme.colorScheme.onPrimaryContainer
         )
         HoldButton(Icons.Rounded.Add, "$label later") { onChange(value + 0.1) }
         TextButton(onHere) { Text("Set here") }
@@ -486,5 +475,3 @@ private fun NoisePanel(vm: AppViewModel) {
         }
     }
 }
-
-private fun percent(v: Float) = "${(v * 100).roundToInt()}%"

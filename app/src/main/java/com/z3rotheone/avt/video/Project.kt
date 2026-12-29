@@ -5,6 +5,7 @@ import com.z3rotheone.avt.dsp.PcmClip
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** One piece of video, or a photo, on the timeline. Times are in seconds of the source file. */
@@ -28,6 +29,8 @@ data class Clip(
     /** Quarter turns clockwise. */
     val turns: Int = 0,
     val flip: Boolean = false,
+    /** The part that is kept, measured on the picture as it is in the file, before any turning. */
+    val crop: Crop = Crop(),
     val zoom: Float = 1f,
     /** How far the picture is moved, as a part of the frame's width and height. */
     val panX: Float = 0f,
@@ -36,8 +39,13 @@ data class Clip(
     /** Time it takes up in the finished video. */
     val seconds: Double get() = (end - start) / speed
 
-    val turnedWidth: Int get() = if (turns % 2 == 0) width else height
-    val turnedHeight: Int get() = if (turns % 2 == 0) height else width
+    /** Size of the part that is kept. */
+    val keptWidth: Float get() = width * crop.width
+    val keptHeight: Float get() = height * crop.height
+
+    /** The same, the way round it is showing. */
+    val turnedWidth: Float get() = if (turns % 2 == 0) keptWidth else keptHeight
+    val turnedHeight: Float get() = if (turns % 2 == 0) keptHeight else keptWidth
 
     /** True when [next] simply carries on where this one stops, as after a split. */
     fun runsInto(next: Clip): Boolean =
@@ -121,7 +129,7 @@ data class Project(
     val starts: List<Double> = clips.runningFold(0.0) { t, c -> t + c.seconds }.dropLast(1)
 
     val aspect: Double
-        get() = shape.ratio ?: clips.firstOrNull()?.let { it.turnedWidth.toDouble() / it.turnedHeight } ?: (16.0 / 9)
+        get() = shape.ratio ?: clips.firstOrNull()?.let { (it.turnedWidth / it.turnedHeight).toDouble() } ?: (16.0 / 9)
 
     /** Which clip is showing at [sec]. */
     fun indexAt(sec: Double): Int = starts.indexOfLast { it <= sec + 1e-6 }.coerceAtLeast(0)
@@ -150,7 +158,10 @@ data class Project(
 
     fun facts(): SourceFacts {
         val films = clips.filter { !it.photo }
-        val side = (films.ifEmpty { clips }).maxOfOrNull { min(it.width, it.height) } ?: 1080
+        val side = (films.ifEmpty { clips }).maxOfOrNull { c ->
+            // Cropping in close shouldn't leave a tiny video, so stop shrinking at 360p.
+            max(min(c.keptWidth, c.keptHeight).toInt(), min(360, min(c.width, c.height)))
+        } ?: 1080
         val shortSide = if (films.isEmpty()) min(side, 1080) else side
         return SourceFacts(
             seconds = max(seconds, 0.1),
@@ -158,7 +169,7 @@ data class Project(
             fps = films.maxOfOrNull { it.fps }?.roundToInt()?.coerceIn(1, 240) ?: 30,
             aspect = aspect,
             sound = hasSound,
-            bps = films.maxOfOrNull { it.bps } ?: 0
+            bps = films.maxOfOrNull { (it.bps * (it.crop.width * it.crop.height).pow(0.75f)).toInt() } ?: 0
         )
     }
 

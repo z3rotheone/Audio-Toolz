@@ -6,13 +6,11 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.TextureView
-import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -44,6 +42,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     private var screen = false
     private var waiting = false
     private var blind = false // started without one
+    private var released = false
     private val main = Handler(Looper.getMainLooper())
 
     /** What the person asked for, whether or not the first frame is ready yet. */
@@ -154,7 +153,9 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     }
 
     /** Faster, rougher seeking while a finger is on the timeline. */
-    fun scrub(on: Boolean) = player.setScrubbingModeEnabled(on)
+    fun scrub(on: Boolean) {
+        if (!released) player.setScrubbingModeEnabled(on)
+    }
 
     /** Shows [sec] of the clip's uncut source, so you can see what a trim will keep. */
     fun peek(c: Clip, sec: Double) {
@@ -210,6 +211,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
 
     fun release() {
         waiting = false
+        released = true
         music.unload()
         player.release()
     }

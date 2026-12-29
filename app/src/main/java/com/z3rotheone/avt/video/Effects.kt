@@ -6,15 +6,24 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
-import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.util.Size
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Crop as CropEffect
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.effect.RgbMatrix
 import kotlin.math.max
 import kotlin.math.min
+
+/** Everything done to one clip's own picture, in order. Media3 does these in a single step. */
+fun pictureEffects(c: Clip, fill: Boolean, outW: Int, outH: Int): List<Effect> = buildList {
+    // The picture runs from -1 to 1 here, with up as positive.
+    if (!c.crop.isFull) add(
+        CropEffect(c.crop.left * 2 - 1, c.crop.right * 2 - 1, 1 - c.crop.bottom * 2, 1 - c.crop.top * 2)
+    )
+    add(Placement(c, fill, outW, outH))
+}
 
 /**
  * Puts a clip into the finished frame: turned, flipped, sized to fit or fill, zoomed and

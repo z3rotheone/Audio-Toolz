@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private fun accept(intent: Intent?) {
         val uri: Uri? = when (intent?.action) {
             Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
-            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data
             else -> null
         }
         if (uri != null && uri.scheme == "content") vm.offer(uri)

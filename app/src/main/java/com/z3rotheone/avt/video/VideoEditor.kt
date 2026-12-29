@@ -4,12 +4,15 @@ import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.z3rotheone.avt.AppViewModel
+import com.z3rotheone.avt.History
 import com.z3rotheone.avt.SaveResult
+import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.dsp.MixPart
 import com.z3rotheone.avt.dsp.MusicTrack
 import com.z3rotheone.avt.dsp.PcmClip
@@ -32,7 +35,7 @@ import kotlin.math.min
 fun Song.track() = MusicTrack(pcm, offset, volume, loop, fadeOut)
 
 /** Everything the video editor knows and can do. The screen only draws this. */
-class VideoEditor(private val vm: AppViewModel) {
+class VideoEditor(private val vm: AppViewModel) : TextHost {
     private val app = vm.getApplication<android.app.Application>()
     private val probe = VideoProbe(app)
     private val decoder = AudioDecoder(app)
@@ -40,8 +43,8 @@ class VideoEditor(private val vm: AppViewModel) {
     val thumbs = Thumbs(app, vm.viewModelScope, probe)
     val preview = VideoPreview(app, ::previewChanged) { vm.message = it }
 
-    var project by mutableStateOf(Project())
-        private set
+    private val history = History(Project())
+    val project: Project get() = history.now
 
     /** Playhead, in seconds of the finished video. */
     var position by mutableDoubleStateOf(0.0)
@@ -58,56 +61,53 @@ class VideoEditor(private val vm: AppViewModel) {
 
     var captionId by mutableLongStateOf(0L)
         private set
-    val caption: Caption? get() = project.captions.firstOrNull { it.id == captionId }
+    override val captions: List<Caption> get() = project.captions
+    override val caption: Caption? get() = project.captions.firstOrNull { it.id == captionId }
+
+    // ---- How far the timeline is zoomed in ----
+
+    /** Dp of screen for one second of video, or 0 until the timeline has been measured. */
+    var scale by mutableFloatStateOf(0f)
+        private set
+    private var zoomed = false
+
+    /** Picks a scale that suits the video, unless you have already chosen one. */
+    fun fitScale(screen: Float) {
+        if (scale == 0f && project.seconds > 0) scale = Zoom.start(project.seconds, screen)
+    }
+
+    fun zoomBy(by: Float, screen: Float) {
+        zoomed = true
+        scale = (scale * by).coerceIn(Zoom.least(project.seconds, screen), Zoom.MOST)
+    }
 
     // ---- Changing things, with undo ----
 
-    private val past = ArrayDeque<Project>()
-    private val future = ArrayDeque<Project>()
-    private var lastKey: String? = null
-    var canUndo by mutableStateOf(false)
-        private set
-    var canRedo by mutableStateOf(false)
-        private set
-
+    val canUndo: Boolean get() = history.canUndo
+    val canRedo: Boolean get() = history.canRedo
     private var savedAs by mutableStateOf<Project?>(null)
 
     /** True when leaving now would throw edits away. */
     val unsaved: Boolean get() = canUndo && project !== savedAs
 
-    /** Edits with the same [key] in a row, like one drag of a slider, undo as a single step. */
     private fun edit(key: String? = null, at: Double = position, change: (Project) -> Project) {
         val before = project
-        val after = change(before)
-        if (after == before) return
-        if (key == null || key != lastKey) {
-            past.addLast(before)
-            if (past.size > 100) past.removeFirst()
-        }
-        lastKey = key
-        future.clear()
-        show(after, at)
+        if (history.edit(key, change)) show(before, at)
     }
 
     fun undo() {
-        val p = past.removeLastOrNull() ?: return
-        future.addLast(project)
-        lastKey = null
-        show(p, position)
+        val before = project
+        if (history.undo()) show(before, position)
     }
 
     fun redo() {
-        val p = future.removeLastOrNull() ?: return
-        past.addLast(project)
-        lastKey = null
-        show(p, position)
+        val before = project
+        if (history.redo()) show(before, position)
     }
 
-    private fun show(p: Project, at: Double) {
-        val before = project
-        project = p
-        canUndo = past.isNotEmpty()
-        canRedo = future.isNotEmpty()
+    /** Brings the preview up to date after the project changed from [before]. */
+    private fun show(before: Project, at: Double) {
+        val p = project
         if (p.captions.none { it.id == captionId }) captionId = 0
         val same = p.clips.map(::cut) == before.clips.map(::cut)
         if (same) {
@@ -188,12 +188,10 @@ class VideoEditor(private val vm: AppViewModel) {
             if (made.isNotEmpty()) {
                 val first = project.clips.isEmpty()
                 val at = project.seconds
+                if (!zoomed) scale = 0f
                 edit(at = at) { it.copy(clips = it.clips + made) }
-                if (first) {
-                    // Opening the first video isn't something to undo.
-                    past.clear()
-                    canUndo = false
-                }
+                // Opening the first video isn't something to undo.
+                if (first) history.startHere()
             }
             if (problems.isNotEmpty()) vm.message = problems.joinToString("\n")
         }
@@ -251,7 +249,9 @@ class VideoEditor(private val vm: AppViewModel) {
     }
 
     fun turn() = changeClip(null) { it.copy(turns = (it.turns + 1) % 4) }
-    fun flip() = changeClip(null) { it.copy(flip = !it.flip) }
+
+    /** Mirrors what is on screen, whichever way the clip has been turned. */
+    fun flip() = changeClip(null) { it.copy(flip = !it.flip, turns = (4 - it.turns) % 4) }
     fun muteClip(on: Boolean) = changeClip(null) { it.copy(mute = on) }
 
     fun placeClip(zoomBy: Float, dx: Float, dy: Float) = changeClip("place") {
@@ -259,7 +259,10 @@ class VideoEditor(private val vm: AppViewModel) {
         it.copy(zoom = z, panX = (it.panX + dx).coerceIn(-z, z), panY = (it.panY + dy).coerceIn(-z, z))
     }
 
-    fun resetPlace() = changeClip(null) { it.copy(zoom = 1f, panX = 0f, panY = 0f, turns = 0, flip = false) }
+    fun resetPlace() = changeClip(null) { it.copy(zoom = 1f, panX = 0f, panY = 0f) }
+
+    /** Keeps only part of a clip's picture. [c] is measured on the picture as it is in the file. */
+    fun crop(id: Long, c: Crop) = changeClip(null, id) { it.copy(crop = if (c.isFull) Crop() else c) }
 
     // ---- Trimming ----
 
@@ -322,25 +325,34 @@ class VideoEditor(private val vm: AppViewModel) {
 
     // ---- Text ----
 
-    fun addCaption() {
-        val c = Caption(nextId(), "Your text")
-        edit { it.copy(captions = it.captions + c) }
+    override fun isShowing(c: Caption): Boolean = c.shownAt(position)
+
+    // Adding a box and typing in it share a key, so one undo takes back both.
+    override fun addCaption() {
+        val c = Caption(nextId(), "", y = project.captions.freeHeight(0.82f))
+        edit("textwords${c.id}") { it.copy(captions = it.captions + c) }
         captionId = c.id
     }
 
-    fun selectCaption(id: Long) {
+    override fun dropBlanks() {
+        if (project.captions.none { it.text.isBlank() }) return
+        edit("textwords$captionId") { p -> p.copy(captions = p.captions.filter { it.text.isNotBlank() }) }
+        history.settle()
+    }
+
+    override fun selectCaption(id: Long) {
         captionId = id
         val c = caption ?: return
         // Jump to where it can be seen.
         if (!c.shownAt(position)) seek(c.from)
     }
 
-    fun changeCaption(key: String?, change: (Caption) -> Caption) {
+    override fun changeCaption(key: String?, change: (Caption) -> Caption) {
         val id = captionId
         edit(key?.let { "text$it$id" }) { p -> p.copy(captions = p.captions.map { if (it.id == id) change(it) else it }) }
     }
 
-    fun removeCaption() {
+    override fun removeCaption() {
         val id = captionId
         edit { p -> p.copy(captions = p.captions.filter { it.id != id }) }
     }
@@ -402,7 +414,7 @@ class VideoEditor(private val vm: AppViewModel) {
                 vm.finished(
                     SaveResult(
                         listOf(saved.file),
-                        if (saved.usedFallback) Storage.DEFAULT_VIDEO_LABEL else vm.storage.folderLabel(true),
+                        if (saved.usedFallback) Storage.defaultLabel(Side.VIDEO) else vm.storage.folderLabel(Side.VIDEO),
                         saved.usedFallback,
                         "${Plan.name(done.spec.shortSide)}  ·  ${done.spec.fps} FPS"
                     )

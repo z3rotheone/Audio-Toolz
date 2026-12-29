@@ -4,17 +4,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -96,14 +94,7 @@ fun SaveSheet(vm: AppViewModel, tool: Tool, pickers: Pickers, onClose: () -> Uni
                 }
                 TextButton(pickers.pickFolder) { Text("Change folder") }
             }
-            Button(
-                onClick = { onClose(); vm.save(name) },
-                enabled = name.isNotBlank(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) { Text("Save", style = MaterialTheme.typography.titleMedium) }
+            MainButton("Save", { onClose(); vm.save(name) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
         }
     }
 }
@@ -137,7 +128,7 @@ fun ResultSheet(vm: AppViewModel, r: SaveResult) {
                     "to ${r.files.last().name}", style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    "${if (one != null) clock(f.seconds, false) + "  ·  " else ""}${fileSize(r.files.sumOf { it.bytes })}",
+                    "${if (one != null && !one.isPicture) clock(f.seconds, false) + "  ·  " else ""}${fileSize(r.files.sumOf { it.bytes })}",
                     style = MaterialTheme.typography.bodyMedium.merge(Digits), color = Toolz.TextDim
                 )
                 if (r.note != null) Text(
@@ -146,31 +137,25 @@ fun ResultSheet(vm: AppViewModel, r: SaveResult) {
                 Text("In ${r.folder}", style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim)
             }
             if (r.usedFallback) Text(
-                "Your chosen folder couldn't be reached, so this went to ${r.folder} instead. Pick your folder again from the home screen.",
+                "Your chosen folder couldn't be reached, so this went to ${r.folder} instead. Pick your folder again under Saved files.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error
             )
             Text("Send it", style = MaterialTheme.typography.titleSmall)
             QuickShareRow(vm, r.files)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (one != null) FilledTonalButton({ playOutside(context, vm, one) }, Modifier.weight(1f)) {
-                    Icon(Icons.Rounded.PlayArrow, null)
-                    Text("Play", Modifier.padding(start = 6.dp))
+                    Icon(if (one.isPicture) Icons.Rounded.Image else Icons.Rounded.PlayArrow, null)
+                    Text(if (one.isPicture) "Open" else "Play", Modifier.padding(start = 6.dp))
                 }
                 FilledTonalButton({ share(context, vm, r.files) }, Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Share, null)
                     Text("More apps", Modifier.padding(start = 8.dp))
                 }
             }
-            if (one != null) FilledTonalButton({ vm.editRecent(one) }, Modifier.fillMaxWidth()) {
+            if (one != null && !one.isPicture) FilledTonalButton({ vm.editRecent(one) }, Modifier.fillMaxWidth()) {
                 Text("Use another tool on this file")
             }
-            Button(
-                vm::dismissResult,
-                Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) { Text("Done", style = MaterialTheme.typography.titleMedium) }
+            MainButton("Done", vm::dismissResult, Modifier.fillMaxWidth())
         }
     }
 }

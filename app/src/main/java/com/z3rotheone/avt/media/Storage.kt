@@ -7,7 +7,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import androidx.core.content.edit
+import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.video.SizeCap
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,7 +22,10 @@ data class SavedFile(
     val seconds: Double,
     val bytes: Long,
     val mime: String
-)
+) {
+    val isPicture: Boolean get() = mime.startsWith("image/")
+    val isVideo: Boolean get() = mime.startsWith("video/")
+}
 
 /** Where finished files go, and the list of what was saved lately. */
 class Storage(private val context: Context) {
@@ -44,8 +49,8 @@ class Storage(private val context: Context) {
     }
 
     /** Readable name for the save folder, such as "Music/AVT". */
-    fun folderLabel(video: Boolean = false): String {
-        val uri = folder ?: return if (video) DEFAULT_VIDEO_LABEL else DEFAULT_LABEL
+    fun folderLabel(side: Side = Side.AUDIO): String {
+        val uri = folder ?: return defaultLabel(side)
         val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return "Chosen folder"
         val path = id.substringAfter(':', "")
         val volume = id.substringBefore(':')
@@ -85,16 +90,19 @@ class Storage(private val context: Context) {
     }
 
     private fun saveToLibrary(src: File, name: String, mime: String): Uri {
-        val video = mime.startsWith("video/")
+        val side = sideOf(mime)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) DEFAULT_VIDEO_LABEL else DEFAULT_LABEL)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, defaultLabel(side))
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val table = if (video) MediaStore.Video.Media.getContentUri(volume)
-        else MediaStore.Audio.Media.getContentUri(volume)
+        val table = when (side) {
+            Side.AUDIO -> MediaStore.Audio.Media.getContentUri(volume)
+            Side.VIDEO -> MediaStore.Video.Media.getContentUri(volume)
+            Side.PICS -> MediaStore.Images.Media.getContentUri(volume)
+        }
         val uri = resolver.insert(table, values)
             ?: throw IOException("Couldn't create the file. Pick a different save folder and try again.")
         try {
@@ -121,6 +129,14 @@ class Storage(private val context: Context) {
             if (it.moveToFirst()) it.getString(0) else null
         }
     }.getOrNull()
+
+    /** What kind of file this is, such as "image/jpeg", or "" if nobody knows. */
+    fun typeOf(uri: Uri): String {
+        val told = if (uri.scheme == "file") null else runCatching { resolver.getType(uri) }.getOrNull()
+        if (told != null && told != "application/octet-stream") return told
+        val ext = (displayName(uri) ?: "").substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: ""
+    }
 
     fun exists(uri: Uri): Boolean =
         runCatching { resolver.openFileDescriptor(uri, "r")?.use { true } ?: false }.getOrDefault(false)
@@ -169,14 +185,24 @@ class Storage(private val context: Context) {
         set(v) = prefs.edit { putString("video_cap", v.name) }
 
     companion object {
-        // Android keeps these two apart: it won't take a video in Music or a song in Movies.
-        const val DEFAULT_LABEL = "Music/AVT"
-        const val DEFAULT_VIDEO_LABEL = "Movies/AVT"
+        /** Android keeps these apart: it won't take a video in Music or a song in Pictures. */
+        fun defaultLabel(side: Side): String = when (side) {
+            Side.AUDIO -> "Music/AVT"
+            Side.VIDEO -> "Movies/AVT"
+            Side.PICS -> "Pictures/AVT"
+        }
+
+        fun sideOf(mime: String): Side = when {
+            mime.startsWith("video/") -> Side.VIDEO
+            mime.startsWith("image/") -> Side.PICS
+            else -> Side.AUDIO
+        }
+
         private const val MAX_RECENT = 30
 
         /** Strips characters Android won't allow in file names. */
         fun cleanName(raw: String): String =
             raw.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ")
-                .trim().trim('.').take(120).trim().ifEmpty { "audio" }
+                .trim().trim('.').take(120).trim().ifEmpty { "AVT file" }
     }
 }
