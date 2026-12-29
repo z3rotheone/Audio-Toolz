@@ -69,7 +69,10 @@ class VideoEditor(private val vm: AppViewModel) : TextHost {
     /** Dp of screen for one second of video, or 0 until the timeline has been measured. */
     var scale by mutableFloatStateOf(0f)
         private set
-    private var zoomed = false
+
+    /** Whether you have pinched yet. */
+    var zoomed by mutableStateOf(false)
+        private set
 
     /** Picks a scale that suits the video, unless you have already chosen one. */
     fun fitScale(screen: Float) {

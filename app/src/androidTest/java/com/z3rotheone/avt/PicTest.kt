@@ -221,26 +221,26 @@ class PicTest {
         val c = ed.caption!!
         Log.i("AT", "words at ${c.x}, ${c.y}")
         assertTrue("${c.y}", c.y in 0.1f..0.25f)
-        rule.onNodeWithContentDescription("Text color 4").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Text color 6").performScrollTo().performClick()
         shot("139-pics-text")
         rule.onNodeWithContentDescription("Done").performClick()
         val screen = onScreen(shot("140-pics-text-done"))
         val (f, got) = save("words", PicFormat.PNG)
         assertTrue(f.name.endsWith(".png"))
         assertEquals(900, max(got.width, got.height))
-        // Yellow letters in the band where they were put, and nowhere else, on screen and in the file.
-        fun yellow(b: Bitmap, from: Float, to: Float): Int {
+        // Green letters in the band where they were put, and nowhere else, on screen and in the file.
+        fun green(b: Bitmap, from: Float, to: Float): Int {
             var n = 0
             for (y in (b.height * from).toInt() until (b.height * to).toInt() step 2) for (x in 0 until b.width step 2) {
                 val p = b.getPixel(x, y)
-                if (Color.red(p) > 235 && Color.green(p) in 195..235 && Color.blue(p) < 110) n++
+                if (Color.red(p) < 130 && Color.green(p) > 190 && Color.blue(p) in 90..160) n++
             }
             return n
         }
-        val here = yellow(got, c.y - 0.05f, c.y + 0.05f)
-        Log.i("AT", "yellow in the file $here, elsewhere ${yellow(got, c.y + 0.08f, 1f)}, on screen ${yellow(screen, c.y - 0.05f, c.y + 0.05f)}")
+        val here = green(got, c.y - 0.05f, c.y + 0.05f)
+        Log.i("AT", "green in the file $here, elsewhere ${green(got, c.y + 0.08f, 1f)}, on screen ${green(screen, c.y - 0.05f, c.y + 0.05f)}")
         assertTrue("$here", here > 500)
-        assertTrue(yellow(got, c.y + 0.08f, 1f) < here / 20)
+        assertTrue(green(got, c.y + 0.08f, 1f) < here / 20)
         assertTrue("screen and file differ by ${difference(screen, got, 48)}", difference(screen, got, 48) < 6)
         ui { vm.dismissResult() }
         // Leaving now loses nothing, so it shouldn't ask.

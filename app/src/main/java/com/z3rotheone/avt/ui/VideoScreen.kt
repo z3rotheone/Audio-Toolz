@@ -97,6 +97,7 @@ import kotlin.math.roundToInt
 
 private enum class VideoTool(val label: String, val icon: ImageVector) {
     SPLIT("Split", Icons.Rounded.ContentCut),
+    DELETE("Delete", Icons.Rounded.Delete),
     TRIM("Trim", Icons.Rounded.DataArray),
     CROP("Crop", Icons.Rounded.Crop),
     TEXT("Text", Icons.Rounded.TextFields),
@@ -110,7 +111,6 @@ private enum class VideoTool(val label: String, val icon: ImageVector) {
     ROTATE("Rotate", Icons.Rounded.Rotate90DegreesCw),
     FLIP("Flip", Icons.Rounded.Flip),
     COPY("Copy", Icons.Rounded.ContentCopy),
-    DELETE("Delete", Icons.Rounded.Delete),
     EARLIER("Earlier", Icons.AutoMirrored.Rounded.ArrowBack),
     LATER("Later", Icons.AutoMirrored.Rounded.ArrowForward)
 }
@@ -256,7 +256,7 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
                         }
                         VideoTimeline(
                             ed, onAdd = { ed.pause(); pickers.pickFor(Tool.VIDEO) },
-                            onWords = ::openWords, onSong = { tool = VideoTool.MUSIC }
+                            onWords = ::openWords, onSong = { tool = VideoTool.MUSIC }, trimming = t == VideoTool.TRIM
                         )
                     }
                 }
@@ -286,7 +286,7 @@ private fun keptSize(c: Clip, crop: Crop): String {
 @Composable
 private fun still(ed: VideoEditor) = ed.current?.let { c ->
     val into = (ed.position - ed.project.starts[ed.index]) * c.speed
-    ed.thumbs.photo(c) ?: ed.thumbs.at(c, c.start + into, 2.0)
+    ed.thumbs.photo(c) ?: ed.thumbs.at(c, c.start + into, 0.5)
 }
 
 @Composable

@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -157,8 +158,8 @@ private fun rowsOf(p: Project): List<List<Caption>> {
 
 /**
  * The video as a strip you slide under a fixed playhead. Swipe to move through it, pinch to
- * zoom in down to single frames, tap a spot to go there, and drag the white ends of the
- * current clip to trim it.
+ * zoom in down to single frames. Tap a clip to get white ends you can drag to trim it. They stay
+ * away until then, so that swiping can't trim anything by accident. [trimming] keeps them out.
  */
 @Composable
 fun VideoTimeline(
@@ -166,6 +167,7 @@ fun VideoTimeline(
     onAdd: () -> Unit,
     onWords: (Long) -> Unit,
     onSong: () -> Unit,
+    trimming: Boolean,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -175,6 +177,12 @@ fun VideoTimeline(
     // How far the strip is from its usual place, in px, while a trim scrolls it or it settles.
     var shift by remember(ed) { mutableFloatStateOf(0f) }
     val motion = remember(ed) { Motion() }
+    // The clip that was tapped, for as long as the playhead stays on it.
+    var tapped by remember(ed) { mutableLongStateOf(0L) }
+    val current by remember(ed) { derivedStateOf { ed.current?.id ?: 0L } }
+    val grips = trimming || (tapped != 0L && tapped == current)
+    val gripsNow by rememberUpdatedState(grips)
+    val trimmingNow by rememberUpdatedState(trimming)
     val pickWords by rememberUpdatedState(onWords)
     val pickSong by rememberUpdatedState(onSong)
     val p = ed.project
@@ -242,7 +250,7 @@ fun VideoTimeline(
                             val b = was.x(ed.project.starts[i] + c.seconds)
 
                             // The white tabs stick out from the clip, so that's where to reach for them.
-                            val near = if (down.position.y !in strip) null else {
+                            val near = if (!gripsNow || down.position.y !in strip) null else {
                                 val l = down.position.x - a
                                 val r = down.position.x - b
                                 val onLeft = l > -reach && l < inside
@@ -345,7 +353,18 @@ fun VideoTimeline(
                                         val song = strip.endInclusive + GAP.toPx()
                                         val words = song + if (ed.project.song != null) (SONG + GAP).toPx() else 0f
                                         val t = was.t(down.position.x)
-                                        if (y < song) goTo(t)
+                                        if (y < song) {
+                                            val n = ed.project.indexAt(t)
+                                            val hit = ed.project.clips.getOrNull(n)?.takeIf { t >= 0 && t <= ed.project.seconds }
+                                            when {
+                                                hit == null -> tapped = 0L
+                                                n != i || trimmingNow -> {
+                                                    tapped = hit.id
+                                                    goTo(t)
+                                                }
+                                                else -> tapped = if (tapped == hit.id) 0L else hit.id
+                                            }
+                                        }
                                         else if (y < words) pickSong()
                                         else rowsNow.getOrNull(((y - words) / (GAP + WORDS).toPx()).toInt())
                                             ?.firstOrNull { t >= it.from && t <= (it.to ?: ed.project.seconds) }
@@ -400,7 +419,7 @@ fun VideoTimeline(
                 if (ed.scale <= 0f) return@Canvas
                 val q = Place(size.width / 2, ed.position, ed.scale * density, shift)
                 ruler(q, p.seconds, ed.scale, measurer)
-                strip(p, ed.index, q, drag, ed.thumbs, measurer)
+                strip(p, ed.index, q, grips, drag, ed.thumbs, measurer)
                 var y = (RULER + STRIP + GAP).toPx()
                 if (p.song != null) {
                     songLane(p, q, y)
@@ -457,13 +476,13 @@ fun VideoTimeline(
                 ) { Icon(Icons.Rounded.Add, "Add clip", Modifier.size(30.dp), tint = Color.White) }
             }
         }
-        Clocks(ed, drag)
+        Clocks(ed, grips, drag)
     }
 }
 
-/** The playhead's time under the playhead, and the total on the right. */
+/** The playhead's time under the playhead, the total on the right, and what to try next on the left. */
 @Composable
-private fun Clocks(ed: VideoEditor, drag: TrimDrag?) {
+private fun Clocks(ed: VideoEditor, grips: Boolean, drag: TrimDrag?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -478,6 +497,11 @@ private fun Clocks(ed: VideoEditor, drag: TrimDrag?) {
             Modifier.align(Alignment.Center),
             style = MaterialTheme.typography.labelLarge.merge(Digits),
             color = Toolz.Text
+        )
+        val hint = if (grips) "Drag the white ends" else if (!ed.zoomed) "Pinch to zoom" else null
+        if (drag == null && hint != null) Text(
+            hint, Modifier.align(Alignment.CenterStart),
+            style = MaterialTheme.typography.labelMedium, color = Toolz.TextDim
         )
         if (drag == null) Text(
             "Total ${clock(ed.project.seconds)}", Modifier.align(Alignment.CenterEnd),
@@ -505,7 +529,9 @@ private fun DrawScope.ruler(q: Place, total: Double, scale: Float, measurer: Tex
     }
 }
 
-private fun DrawScope.strip(p: Project, current: Int, q: Place, drag: TrimDrag?, thumbs: Thumbs, measurer: TextMeasurer) {
+private fun DrawScope.strip(
+    p: Project, current: Int, q: Place, grips: Boolean, drag: TrimDrag?, thumbs: Thumbs, measurer: TextMeasurer
+) {
     val top = RULER.toPx()
     val tall = STRIP.toPx()
     val gap = if (p.clips.size > 1) 1.dp.toPx() else 0f
@@ -576,7 +602,11 @@ private fun DrawScope.strip(p: Project, current: Int, q: Place, drag: TrimDrag?,
     val le = max(l, -out.toDouble()).toFloat()
     val re = min(r, (size.width + out).toDouble()).toFloat()
     if (re <= le) return
-    drawRoundRect(Color.White, Offset(le, top), Size(max(1f, re - le), tall), round, Stroke(2.5.dp.toPx()))
+    val line = if (grips) 2.5.dp.toPx() else 1.5.dp.toPx()
+    drawRoundRect(
+        Color.White, Offset(le + line / 2, top + line / 2), Size(max(1f, re - le - line), tall - line), round, Stroke(line)
+    )
+    if (!grips) return
     tab(le, top, tall, true)
     tab(re, top, tall, false)
 }

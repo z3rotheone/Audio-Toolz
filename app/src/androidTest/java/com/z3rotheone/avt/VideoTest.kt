@@ -2,6 +2,7 @@ package com.z3rotheone.avt
 
 import android.content.ContentValues
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.media.MediaMetadataRetriever
@@ -33,6 +34,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.z3rotheone.avt.media.SavedFile
+import com.z3rotheone.avt.video.Crop
 import com.z3rotheone.avt.video.Look
 import com.z3rotheone.avt.video.Plan
 import com.z3rotheone.avt.video.Shape
@@ -256,13 +258,36 @@ class VideoTest {
         assertEquals(before.clips.single().crop.bottom, c.crop.bottom, 1e-4f)
     }
 
+    /** Phones store upright video lying down with a note to turn it, and photos often the same. */
+    @Test
+    fun cropsPhoneVideosAndPhotos() {
+        open("turned.mp4")
+        val c = ed.project.clips.single()
+        assertEquals(360, c.width); assertEquals(640, c.height)
+        ui { ed.crop(c.id, Crop(0.1f, 0.2f, 0.75f, 0.62f)) }
+        matches("phone video")
+        shot("126-crop-phone-video")
+        tool("Rotate")
+        matches("phone video turned")
+        ui { vm.goHome(); vm.open(Tool.VIDEO); vm.load(listOf(asset("photo.jpg"))) }
+        rule.waitUntil(20_000) { vm.busy == null && vm.editor?.project?.clips?.size == 1 }
+        rule.waitForIdle()
+        ui { ed.crop(ed.project.clips.single().id, Crop(0.05f, 0.1f, 0.9f, 0.55f)) }
+        matches("photo")
+        tool("Flip")
+        tool("Rotate")
+        matches("photo flipped turned")
+    }
+
     /** Compares the screen and a saved frame with the same part of the original, edited by hand. */
     private fun matches(name: String) {
         val c = ed.project.clips.single()
         val t = 2.6
         ui { ed.seek(t) }
         Thread.sleep(1200)
-        val source = MediaMetadataRetriever().run {
+        val source = if (c.photo) ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(c.uri.path!!))) { d, _, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        } else MediaMetadataRetriever().run {
             setDataSource(context, c.uri)
             getFrameAtTime((t * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!.also { release() }
         }
@@ -458,6 +483,19 @@ class VideoTest {
         open("sync.mp4")
         // At the start of the video its left end sits under the playhead, in the middle.
         val y = 50.dp
+        // Until a clip is tapped there is nothing to grab, so a swipe that starts there is only a swipe.
+        line.performTouchInput {
+            down(Offset(centerX - 8.dp.toPx(), y.toPx())); repeat(4) { moveBy(Offset(-width * 0.05f, 0f), 40) }
+            repeat(4) { moveBy(Offset(0f, 0.5f), 60) }; up()
+        }
+        rule.waitForIdle()
+        assertEquals(8.0, ed.project.seconds, 0.05)
+        assertTrue("the swipe should have moved the video", ed.position > 0.8)
+        ui { ed.seek(0.0) }
+        line.performTouchInput { click(Offset(centerX + 70.dp.toPx(), y.toPx())) }
+        rule.waitForIdle()
+        assertEquals("tapping the clip you are on shouldn't move you", 0.0, ed.position, 0.01)
+        rule.onNodeWithText("Drag the white ends").assertExists()
         line.performTouchInput {
             down(Offset(centerX - 8.dp.toPx(), y.toPx())); repeat(5) { moveBy(Offset(width * 0.05f, 0f)) }
         }
