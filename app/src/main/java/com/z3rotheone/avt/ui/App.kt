@@ -88,7 +88,7 @@ fun App(vm: AppViewModel) {
         }
     }
 
-    vm.result?.let { ResultSheet(vm, it) }
+    vm.result?.let { r -> ToolTheme { ResultSheet(vm, r) } }
 
     vm.busy?.let { b ->
         AlertDialog(

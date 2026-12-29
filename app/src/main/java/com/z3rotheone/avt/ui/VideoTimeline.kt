@@ -627,7 +627,7 @@ private fun DrawScope.tab(x: Float, top: Float, tall: Float, left: Boolean) {
     }
     drawPath(shape, Color.White)
     drawRoundRect(
-        Color(0xFF6A6A75), Offset(tx + w / 2 - 1.25.dp.toPx(), top + tall / 2 - 9.dp.toPx()),
+        Toolz.ToolDeep, Offset(tx + w / 2 - 1.25.dp.toPx(), top + tall / 2 - 9.dp.toPx()),
         Size(2.5.dp.toPx(), 18.dp.toPx()), CornerRadius(1.25.dp.toPx())
     )
 }
@@ -670,13 +670,13 @@ private fun DrawScope.wordsLane(row: List<Caption>, total: Double, chosen: Long,
         val to = min(b, size.width + 20.0).toFloat()
         val on = c.id == chosen
         drawRoundRect(
-            if (on) Color.White else Color(0xFF4D4D57), Offset(from, y), Size(to - from - 1.dp.toPx(), tall),
+            if (on) Color.White else Toolz.ToolDeep, Offset(from, y), Size(to - from - 1.dp.toPx(), tall),
             CornerRadius(6.dp.toPx())
         )
         val room = (to - max(from, 0f) - 12.dp.toPx()).toInt()
         if (room > 14.dp.toPx()) {
             val t = measurer.measure(
-                c.text.replace('\n', ' ').take(60), TextStyle(if (on) Color(0xFF17171B) else Color.White, 11.sp),
+                c.text.replace('\n', ' ').take(60), TextStyle(if (on) Toolz.OnTool else Color.White, 11.sp),
                 overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = room)
             )
             clipRect(from, y, to, y + tall) {

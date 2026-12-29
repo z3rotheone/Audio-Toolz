@@ -443,13 +443,20 @@ class VideoTest {
         shot("145-text-turned")
         turn(1.8f); assertEquals(0f, ed.caption!!.angle, 0f)
         turn(-43.5f); assertEquals(-45f, ed.caption!!.angle, 0f)
-        // Dragging the slider is one step to undo.
-        val before = ed.project
+        // By hand.
         rule.onNodeWithContentDescription("Rotate").performTouchInput { swipeRight(centerX - 60, centerX + 120, 300) }
         rule.waitForIdle()
         Log.i("AT", "slid to ${ed.caption!!.angle} degrees")
         assertTrue("${ed.caption!!.angle}", ed.caption!!.angle > 20f)
         turn(90f)
+        assertEquals(90f, ed.caption!!.angle, 0f)
+        // Undo takes all of the turning back at once, and nothing else.
+        rule.onNodeWithContentDescription("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals(0f, ed.caption!!.angle, 0f)
+        assertEquals(0.12f, ed.caption!!.size, 0f)
+        rule.onNodeWithContentDescription("Redo").performClick()
+        rule.waitForIdle()
         assertEquals(90f, ed.caption!!.angle, 0f)
         shot("146-text-upright")
         val c = ed.caption!!
@@ -467,7 +474,6 @@ class VideoTest {
         rule.onNodeWithText("Change words").assertExists()
         rule.onNodeWithContentDescription("Done").performClick()
         rule.waitForIdle()
-        assertTrue(ed.project != before)
 
         Thread.sleep(800)
         val r = rule.onNodeWithContentDescription("Video preview").fetchSemanticsNode().boundsInWindow

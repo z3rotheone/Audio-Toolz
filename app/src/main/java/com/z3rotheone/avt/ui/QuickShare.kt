@@ -83,7 +83,7 @@ fun QuickShareRow(vm: AppViewModel, files: List<SavedFile>) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
             ) {
                 if (picture != null) Image(picture, null, Modifier.size(28.dp))
-                else Icon(to.icon, null, Modifier.size(24.dp), tint = Toolz.RedSoft)
+                else Icon(to.icon, null, Modifier.size(24.dp), tint = Toolz.Tool)
                 Text(to.label, style = MaterialTheme.typography.labelLarge)
             }
         }

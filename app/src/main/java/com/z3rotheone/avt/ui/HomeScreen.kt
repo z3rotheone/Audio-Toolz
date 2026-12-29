@@ -186,7 +186,7 @@ private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
         Row(
             Modifier
                 .fillMaxHeight()
-                .fillMaxWidth(0.68f)
+                .fillMaxWidth(0.63f) // as far as the picture
                 .padding(start = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
