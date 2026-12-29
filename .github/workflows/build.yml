@@ -1,6 +1,6 @@
 # The version number is this workflow's run number, so it always goes up and every new
 # build installs as an update. Don't rename this file: that would restart the count.
-# The app looks for the newest release here and expects a v1.0.N tag with an .apk attached.
+# The app looks for the newest release here and expects a v1.0.N tag with AVT.apk attached.
 name: Build APK
 
 on:

@@ -2,6 +2,7 @@ package com.z3rotheone.avt
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -216,6 +217,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 update = it
                 if (it == null && !quiet) message = "You have the newest version (${updater.versionName})."
             }.onFailure {
+                Log.w("AVT", "Couldn't check for updates", it)
                 if (!quiet) message = "Couldn't check for updates. Make sure you're online and try again."
             }
         }

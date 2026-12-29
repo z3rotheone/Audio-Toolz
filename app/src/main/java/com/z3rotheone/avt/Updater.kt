@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -13,7 +12,7 @@ import java.net.URL
 import java.util.concurrent.CancellationException
 
 /** A newer version waiting on GitHub. */
-data class Update(val version: Int, val name: String, val url: String, val bytes: Long)
+data class Update(val version: Int, val name: String, val url: String)
 
 /**
  * Looks at the newest release of the project on GitHub, and can download and install it.
@@ -33,17 +32,18 @@ class Updater(private val context: Context) {
 
     /** The newest version, or null if this is it. Throws if GitHub can't be reached. */
     fun check(): Update? {
-        val text = open(LATEST).run {
-            try {
-                if (responseCode == 404) return null // nothing released yet
-                if (responseCode != 200) throw IOException("GitHub answered $responseCode.")
-                inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                disconnect()
-            }
+        // This page forwards to the newest release, so where it ends up says which one that is.
+        // GitHub's API would say more, but it only answers 60 times an hour for everyone behind
+        // the same internet address, and phone networks put a lot of people behind one.
+        val http = open(LATEST).apply { requestMethod = "HEAD" }
+        val page = try {
+            if (http.responseCode != 200) throw IOException("GitHub answered ${http.responseCode}.")
+            http.url.toString()
+        } finally {
+            http.disconnect()
         }
         prefs.edit { putLong("checked", System.currentTimeMillis()) }
-        return parse(text)?.takeIf { it.version > installed }
+        return parse(page)?.takeIf { it.version > installed }
     }
 
     fun download(u: Update, onProgress: (Float) -> Unit, cancelled: () -> Boolean): File {
@@ -52,7 +52,7 @@ class Updater(private val context: Context) {
         val http = open(u.url)
         try {
             if (http.responseCode != 200) throw IOException("The download didn't start (${http.responseCode}).")
-            val total = http.contentLengthLong.takeIf { it > 0 } ?: u.bytes
+            val total = http.contentLengthLong
             http.inputStream.use { i ->
                 part.outputStream().use { o ->
                     val b = ByteArray(1 shl 16)
@@ -91,21 +91,17 @@ class Updater(private val context: Context) {
     }
 
     companion object {
-        private const val LATEST = "https://api.github.com/repos/z3rotheone/Audio-Toolz/releases/latest"
+        private const val LATEST = "https://github.com/z3rotheone/Audio-Toolz/releases/latest"
 
-        /** Releases are tagged v1.0.N, where N is the build number that is also in the APK. */
-        fun parse(json: String): Update? {
-            val o = JSONObject(json)
-            val tag = o.optString("tag_name")
-            val n = tag.substringAfterLast('.').toIntOrNull() ?: return null
-            val assets = o.optJSONArray("assets") ?: return null
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk")) {
-                    return Update(n, tag.removePrefix("v"), a.getString("browser_download_url"), a.optLong("size"))
-                }
-            }
-            return null
+        /**
+         * Reads the address of a release page, such as .../releases/tag/v1.0.7. Releases are
+         * tagged v1.0.N, where N is the build number that is also in the APK. Null if nothing
+         * has been released, when the address is just .../releases.
+         */
+        fun parse(page: String): Update? {
+            val tag = page.substringAfter("/releases/tag/", "")
+            val n = Regex("v\\d+\\.\\d+\\.(\\d+)").matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+            return Update(n, tag.drop(1), page.substringBefore("/tag/") + "/download/$tag/AVT.apk")
         }
     }
 }

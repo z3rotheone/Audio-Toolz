@@ -267,22 +267,26 @@ class ScreensTest {
     /** Finds a real newer release, downloads it, and gets as far as Android's own installer. */
     @Test
     fun updates() {
-        rule.runOnUiThread {
-            vm.updater.installed = 0
-            vm.checkForUpdate()
+        fun check(installed: Int) {
+            rule.waitUntil(40_000) { !vm.checkingForUpdate } // the app also looks by itself when it opens
+            rule.runOnUiThread {
+                vm.updater.installed = installed
+                vm.checkForUpdate()
+            }
+            rule.waitUntil(40_000) { !vm.checkingForUpdate }
         }
-        rule.waitUntil(30_000) { !vm.checkingForUpdate }
-        if (vm.update == null) {
-            Log.i("AT", "nothing released yet, message: ${vm.message}")
-            return
-        }
+        check(Int.MAX_VALUE)
+        assertEquals(null, vm.update)
+        assertTrue("${vm.message}", vm.message!!.startsWith("You have the newest version"))
+        rule.runOnUiThread { vm.message = null }
+        check(0)
+        assertTrue("no update found, message: ${vm.message}", vm.update != null)
         Log.i("AT", "found ${vm.update}")
         shot("85-update")
         tap("Update")
         rule.waitUntil(90_000) { vm.busy == null }
         assertEquals(null, vm.message)
         val apk = File(context.cacheDir, "update/AVT.apk")
-        assertEquals(vm.update!!.bytes, apk.length())
         val inside = context.packageManager.getPackageArchiveInfo(apk.path, 0)!!
         Log.i("AT", "downloaded ${inside.packageName} ${inside.versionName}")
         assertEquals(context.packageName, inside.packageName)

@@ -112,7 +112,7 @@ fun HomeScreen(vm: AppViewModel, pickers: Pickers) {
                     Column(Modifier.weight(1f)) {
                         Text("Update ready", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Version ${u.name}  ·  ${fileSize(u.bytes)}",
+                            "Version ${u.name}",
                             style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.PurpleSoft
                         )
                     }
