@@ -49,6 +49,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.z3rotheone.avt.AppViewModel
 import com.z3rotheone.avt.Room
+import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.SplitMode
 import com.z3rotheone.avt.Tool
 import kotlin.math.abs
@@ -75,21 +77,20 @@ fun ToolFrame(
 ) {
     var saving by remember { mutableStateOf(false) }
     Scaffold(
-        containerColor = Toolz.Bg,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(tool.title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(vm::leaveTool) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Toolz.Bg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
             )
         },
         bottomBar = {
             if (ready) Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(Toolz.Bg)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
@@ -208,7 +209,7 @@ fun Transport(vm: AppViewModel, compare: Boolean) {
             Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Toolz.Purple)
+                .background(Side.AUDIO.tint.fill)
                 .clickable(role = Role.Button, onClick = vm::togglePlay),
             contentAlignment = Alignment.Center
         ) {

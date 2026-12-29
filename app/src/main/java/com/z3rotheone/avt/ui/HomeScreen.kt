@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +87,6 @@ fun HomeScreen(vm: AppViewModel, pickers: Pickers) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Toolz.Bg)
             .safeDrawingPadding()
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -97,9 +95,7 @@ fun HomeScreen(vm: AppViewModel, pickers: Pickers) {
         vm.update?.let { u ->
             Row(
                 Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Toolz.PurpleDeep)
+                    .notice()
                     .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -107,10 +103,10 @@ fun HomeScreen(vm: AppViewModel, pickers: Pickers) {
                     Text("Update ready", style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Version ${u.name}",
-                        style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.PurpleSoft
+                        style = MaterialTheme.typography.bodySmall.merge(Digits), color = Toolz.TextDim
                     )
                 }
-                Button(vm::installUpdate) { Text("Update") }
+                MainButton("Update", vm::installUpdate, tall = 44.dp, round = 12.dp, style = MaterialTheme.typography.titleSmall)
             }
         }
         vm.incoming?.let { Waiting(it.name, "Edit it in Video, or use its sound in Audio", vm::dismissIncoming) }
@@ -150,20 +146,26 @@ private fun Brand(version: String) {
     }
 }
 
+/** A black card with a red edge, for news at the top of a page. */
+private fun Modifier.notice() = RoundedCornerShape(16.dp).let {
+    fillMaxWidth()
+        .clip(it)
+        .background(Toolz.Panel)
+        .border(1.dp, Toolz.Red.copy(alpha = 0.6f), it)
+}
+
 /** A file from another app, waiting to be used. */
 @Composable
 fun Waiting(name: String, hint: String, onDismiss: () -> Unit) {
     Row(
         Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Toolz.PurpleDeep)
+            .notice()
             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = Toolz.PurpleSoft)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
         }
         IconButton(onDismiss) { Icon(Icons.Rounded.Close, "Don't use this file") }
     }
@@ -177,7 +179,7 @@ private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(t.deep.copy(alpha = 0.75f), Toolz.Panel)))
+            .background(Brush.horizontalGradient(listOf(t.deep, Toolz.Panel, Toolz.Bg)))
             .border(1.dp, Brush.verticalGradient(listOf(t.main.copy(alpha = 0.45f), t.main.copy(alpha = 0.08f))), shape)
             .clickable(role = Role.Button, onClick = onClick)
     ) {
@@ -190,13 +192,7 @@ private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                Modifier
-                    .size(60.dp)
-                    .clip(RoundedCornerShape(19.dp))
-                    .background(t.main),
-                contentAlignment = Alignment.Center
-            ) { Icon(side.icon, null, Modifier.size(34.dp), tint = t.on) }
+            IconTile(side.icon, side, 60.dp)
             Column {
                 Text(
                     side.label, color = t.main,

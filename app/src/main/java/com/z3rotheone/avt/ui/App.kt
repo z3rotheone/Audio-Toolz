@@ -76,14 +76,16 @@ fun App(vm: AppViewModel) {
     when {
         tool == null -> when (vm.page) {
             Page.HOME -> HomeScreen(vm, pickers)
-            Page.AUDIO -> AudioScreen(vm, pickers)
+            Page.AUDIO -> SideTheme(Side.AUDIO) { AudioScreen(vm, pickers) }
             Page.SAVED -> SavedScreen(vm, pickers)
         }
         editor != null -> SideTheme(Side.VIDEO) { VideoScreen(vm, editor, pickers) }
         pics != null -> SideTheme(Side.PICS) { PicScreen(vm, pics, pickers) }
         else -> {
             BackHandler(enabled = vm.busy == null) { vm.leaveTool() }
-            if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
+            SideTheme(Side.AUDIO) {
+                if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
+            }
         }
     }
 
@@ -100,7 +102,7 @@ fun App(vm: AppViewModel) {
                     LinearProgressIndicator(
                         progress = { b.progress },
                         modifier = Modifier.fillMaxWidth(),
-                        color = Toolz.Purple,
+                        color = MaterialTheme.colorScheme.primary,
                         trackColor = Toolz.PanelHigh,
                         drawStopIndicator = {}
                     )

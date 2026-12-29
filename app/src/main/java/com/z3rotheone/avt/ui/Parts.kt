@@ -54,8 +54,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.z3rotheone.avt.Side
 import kotlinx.coroutines.delay
 
 /** Rounded dark gray block that groups one set of controls. */
@@ -134,13 +137,25 @@ fun <T> ChoiceStrip(options: List<T>, selected: T?, label: (T) -> String, modifi
     }
 }
 
-/** The one button on a screen that finishes the job. Always purple, whichever side it is on. */
+/** The one button on a screen that finishes the job. Always red, whichever side it is on. */
 @Composable
-fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun MainButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    tall: Dp = 54.dp, round: Dp = 16.dp, style: TextStyle = MaterialTheme.typography.titleMedium
+) {
+    val shape = RoundedCornerShape(round)
     Button(
-        onClick, modifier.heightIn(min = 54.dp), enabled = enabled, shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Toolz.Purple, contentColor = Toolz.OnPurple)
-    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+        onClick,
+        modifier
+            .heightIn(min = tall)
+            .clip(shape)
+            .then(if (enabled) Modifier.background(Toolz.RedFill) else Modifier.background(Toolz.PanelHigh)),
+        enabled = enabled, shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent, contentColor = Color.White,
+            disabledContainerColor = Color.Transparent, disabledContentColor = Toolz.TextDim
+        )
+    ) { Text(text, style = style) }
 }
 
 @Composable
@@ -300,14 +315,14 @@ fun Stepper(value: String, unit: String?, less: String, more: String, onLess: ()
 
 /** Icon on a tile in the colour of this side of the app. */
 @Composable
-fun IconTile(icon: ImageVector, modifier: Modifier = Modifier) {
+fun IconTile(icon: ImageVector, side: Side, size: Dp = 46.dp) {
     Box(
-        modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.primary),
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.31f))
+            .background(side.tint.fill),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, null, Modifier.size(25.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+    ) { Icon(icon, null, Modifier.size(size * 0.56f), tint = side.tint.on) }
 }
 
 @Composable

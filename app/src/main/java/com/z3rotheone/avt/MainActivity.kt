@@ -8,6 +8,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -27,7 +29,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             AvtTheme {
                 // Sets the default text colour for everything drawn on it.
-                Surface(Modifier.fillMaxSize(), color = Toolz.Bg, contentColor = Toolz.Text) { App(vm) }
+                Surface(Modifier.fillMaxSize(), color = Toolz.Bg, contentColor = Toolz.Text) {
+                    Box(Modifier.background(Toolz.Backdrop)) { App(vm) }
+                }
             }
         }
     }

@@ -202,7 +202,7 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(if (full) Color.Black else Toolz.Bg)
+            .background(if (full) Color.Black else Color.Transparent)
             .then(if (full) Modifier else Modifier.topSafe())
     ) {
         if (!full && crop == null && !typing) {
@@ -235,27 +235,30 @@ fun VideoScreen(vm: AppViewModel, ed: VideoEditor, pickers: Pickers) {
                 else -> {
                     PlayRow(ed) { full = true }
                     val t = tool
-                    if (t == null) VideoToolBar(ed, ::pick)
-                    else ToolPanel(t.label, ::closeTool) {
-                        when (t) {
-                            VideoTool.TRIM -> TrimPanel(ed)
-                            VideoTool.TEXT -> TextPanel(ed, { typing = true }) { CaptionTiming(ed, it) }
-                            VideoTool.MUSIC -> MusicPanel(ed, pickers)
-                            VideoTool.VOLUME -> VolumePanel(ed)
-                            VideoTool.SPEED -> SpeedPanel(ed)
-                            VideoTool.FILTER -> FilterStrip(ed.project.look, still(ed)) {
-                                ed.changeLook(null, ed.project.look.copy(style = it))
+                    // The tools and the timeline share a plain black deck.
+                    Column(Modifier.background(Toolz.Bg)) {
+                        if (t == null) VideoToolBar(ed, ::pick)
+                        else ToolPanel(t.label, ::closeTool) {
+                            when (t) {
+                                VideoTool.TRIM -> TrimPanel(ed)
+                                VideoTool.TEXT -> TextPanel(ed, { typing = true }) { CaptionTiming(ed, it) }
+                                VideoTool.MUSIC -> MusicPanel(ed, pickers)
+                                VideoTool.VOLUME -> VolumePanel(ed)
+                                VideoTool.SPEED -> SpeedPanel(ed)
+                                VideoTool.FILTER -> FilterStrip(ed.project.look, still(ed)) {
+                                    ed.changeLook(null, ed.project.look.copy(style = it))
+                                }
+                                VideoTool.ADJUST -> AdjustSliders(ed.project.look, ed::changeLook)
+                                VideoTool.FADE -> FadePanel(ed)
+                                VideoTool.CANVAS -> CanvasPanel(ed)
+                                else -> Unit
                             }
-                            VideoTool.ADJUST -> AdjustSliders(ed.project.look, ed::changeLook)
-                            VideoTool.FADE -> FadePanel(ed)
-                            VideoTool.CANVAS -> CanvasPanel(ed)
-                            else -> Unit
                         }
+                        VideoTimeline(
+                            ed, onAdd = { ed.pause(); pickers.pickFor(Tool.VIDEO) },
+                            onWords = ::openWords, onSong = { tool = VideoTool.MUSIC }
+                        )
                     }
-                    VideoTimeline(
-                        ed, onAdd = { ed.pause(); pickers.pickFor(Tool.VIDEO) },
-                        onWords = ::openWords, onSong = { tool = VideoTool.MUSIC }
-                    )
                 }
             }
             if (!full) Floor(if (crop != null || typing) Toolz.Panel else Toolz.Bg)

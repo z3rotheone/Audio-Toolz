@@ -2,7 +2,6 @@ package com.z3rotheone.avt.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +48,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -139,7 +139,6 @@ fun PicScreen(vm: AppViewModel, ed: PicEditor, pickers: Pickers) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Toolz.Bg)
             .topSafe()
     ) {
         if (crop == null && !typing) {
@@ -200,7 +199,7 @@ fun PicScreen(vm: AppViewModel, ed: PicEditor, pickers: Pickers) {
                     }
                 }
             }
-            Floor(if (crop != null || typing || tool != null) Toolz.Panel else Toolz.Bg)
+            Floor(if (crop != null || typing || tool != null) Toolz.Panel else Color.Transparent)
         }
     }
 

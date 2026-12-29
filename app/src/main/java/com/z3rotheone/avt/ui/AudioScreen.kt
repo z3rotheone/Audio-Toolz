@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,12 +81,12 @@ private fun SidePage(vm: AppViewModel, title: String, content: @Composable (Padd
     val back = { vm.goHome() }
     BackHandler(onBack = back)
     Scaffold(
-        containerColor = Toolz.Bg,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Toolz.Bg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
             )
         },
         content = content
@@ -119,7 +120,7 @@ fun AudioScreen(vm: AppViewModel, pickers: Pickers) = SidePage(vm, Side.AUDIO.la
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                IconTile(t.icon)
+                IconTile(t.icon, t.side)
                 Text(
                     t.title, Modifier.padding(top = 12.dp), color = Toolz.PurpleSoft,
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -165,7 +166,7 @@ private fun FolderCard(vm: AppViewModel, pickers: Pickers) {
             .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Folder, null, tint = Toolz.Purple)
+        Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
         Column(
             Modifier
                 .weight(1f)

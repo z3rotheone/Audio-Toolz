@@ -451,10 +451,10 @@ fun VideoTimeline(
                         .padding(start = 12.dp)
                         .size(ADD)
                         .clip(CircleShape)
-                        .background(Toolz.Purple)
+                        .background(Toolz.RedFill)
                         .clickable(role = Role.Button, onClick = onAdd),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.Add, "Add clip", Modifier.size(30.dp), tint = Toolz.OnPurple) }
+                ) { Icon(Icons.Rounded.Add, "Add clip", Modifier.size(30.dp), tint = Color.White) }
             }
         }
         Clocks(ed, drag)
@@ -666,6 +666,6 @@ private fun DrawScope.playhead() {
         Size(5.5.dp.toPx(), tall + 2.dp.toPx()), CornerRadius(3.dp.toPx())
     )
     drawRoundRect(
-        Toolz.Purple, Offset(x - 1.75.dp.toPx(), top), Size(3.5.dp.toPx(), tall), CornerRadius(2.dp.toPx())
+        Toolz.Playhead, Offset(x - 1.75.dp.toPx(), top), Size(3.5.dp.toPx(), tall), CornerRadius(2.dp.toPx())
     )
 }

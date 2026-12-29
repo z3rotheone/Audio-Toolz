@@ -6,6 +6,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -14,40 +15,73 @@ import androidx.compose.ui.unit.sp
 import com.z3rotheone.avt.Side
 
 object Toolz {
-    val Bg = Color(0xFF1B1B1F)
-    val Panel = Color(0xFF26262C)
-    val PanelHigh = Color(0xFF33333B)
-    val Line = Color(0xFF44444F)
+    // Black with a little red in it.
+    val Bg = Color(0xFF0A0708)
+    val Panel = Color(0xFF1B1214)
+    val PanelHigh = Color(0xFF2D1F22)
+    val Line = Color(0xFF4B363A)
+
+    // The app's own red.
+    val Red = Color(0xFFFF5C65)
+    val OnRed = Color(0xFF2A0306)
+    val RedDeep = Color(0xFF5A0E17)
+    val RedSoft = Color(0xFFFFC9CC)
+    val Playhead = Color(0xFFFF3440)
+
+    /** For the buttons that finish a job. White reads well on all of it. */
+    val RedFill = Brush.linearGradient(listOf(Color(0xFFE5262F), Color(0xFF8E0A16)))
+
+    /** Behind every screen: red at the top, running down into black. */
+    val Backdrop = Brush.verticalGradient(
+        0f to Color(0xFF7A0C18), 0.24f to Color(0xFF45070F), 0.6f to Color(0xFF15080A), 1f to Color(0xFF070405)
+    )
+
+    // The audio tools are purple.
     val Purple = Color(0xFFA974FF)
     val PurpleDeep = Color(0xFF4A2F7A)
     val PurpleSoft = Color(0xFFD9C6FF)
     val OnPurple = Color(0xFF1D0B3A)
-    val Text = Color(0xFFF2F0F7)
-    val TextDim = Color(0xFFB0ADBC)
-    val WaveIdle = Color(0xFF5A5866)
+
+    val Text = Color(0xFFF8F2F3)
+    val TextDim = Color(0xFFBBABAE)
+    val WaveIdle = Color(0xFF5E5058)
+    val Good = Color(0xFF63D98C)
 }
 
-/** One side's own colour, for its tools, sliders and picked choices. */
-class Tint(val main: Color, val on: Color, val soft: Color, val deep: Color)
+/** One side's own colour, for its tools, sliders and picked choices. [fill] is the same as a gradient. */
+class Tint(val main: Color, val on: Color, val soft: Color, val deep: Color, val fill: Brush)
 
-/** Audio is purple and video is white. Pics sits in between. */
+private val audio = Tint(
+    Toolz.Purple, Toolz.OnPurple, Toolz.PurpleSoft, Toolz.PurpleDeep,
+    Brush.linearGradient(listOf(Color(0xFFBF93FF), Color(0xFF8A56F0)))
+)
+private val video = Tint(
+    Color.White, Color(0xFF1A1315), Color.White, Color(0xFF4B4549),
+    Brush.linearGradient(listOf(Color.White, Color(0xFFC9C1C4)))
+)
+private val pics = Tint(
+    Toolz.Red, Toolz.OnRed, Toolz.RedSoft, Toolz.RedDeep,
+    Brush.linearGradient(listOf(Color(0xFFFF7078), Color(0xFFD92430)))
+)
+
+/** Audio tools are purple, video tools are white, and picture tools are the red of the app. */
 val Side.tint: Tint
     get() = when (this) {
-        Side.AUDIO -> Tint(Toolz.Purple, Toolz.OnPurple, Toolz.PurpleSoft, Toolz.PurpleDeep)
-        Side.VIDEO -> Tint(Color.White, Color(0xFF17171B), Color.White, Color(0xFF4D4D57))
-        Side.PICS -> Tint(Toolz.PurpleSoft, Toolz.OnPurple, Color(0xFFEADFFF), Color(0xFF4A4163))
+        Side.AUDIO -> audio
+        Side.VIDEO -> video
+        Side.PICS -> pics
     }
 
 private val scheme = darkColorScheme(
-    primary = Toolz.Purple,
-    onPrimary = Toolz.OnPurple,
-    primaryContainer = Toolz.PurpleDeep,
-    onPrimaryContainer = Toolz.PurpleSoft,
-    secondary = Toolz.PurpleSoft,
-    onSecondary = Toolz.OnPurple,
-    secondaryContainer = Toolz.PurpleDeep,
-    onSecondaryContainer = Toolz.PurpleSoft,
-    tertiary = Toolz.Purple,
+    primary = Toolz.Red,
+    onPrimary = Toolz.OnRed,
+    primaryContainer = Toolz.RedDeep,
+    onPrimaryContainer = Toolz.RedSoft,
+    secondary = Toolz.RedSoft,
+    onSecondary = Toolz.OnRed,
+    secondaryContainer = Toolz.RedDeep,
+    onSecondaryContainer = Toolz.RedSoft,
+    tertiary = Toolz.Red,
     background = Toolz.Bg,
     onBackground = Toolz.Text,
     surface = Toolz.Bg,
@@ -61,8 +95,9 @@ private val scheme = darkColorScheme(
     surfaceContainerHighest = Toolz.PanelHigh,
     outline = Toolz.Line,
     outlineVariant = Toolz.Line,
-    error = Color(0xFFFF8A9A),
-    onError = Color(0xFF3B0010)
+    // Red means AVT here, so trouble is amber.
+    error = Color(0xFFFFB45C),
+    onError = Color(0xFF331B00)
 )
 
 private val type = Typography().run {

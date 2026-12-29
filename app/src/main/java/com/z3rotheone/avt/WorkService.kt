@@ -27,6 +27,7 @@ class WorkService : Service() {
         val note = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_play)
             .setContentTitle("AVT")
+            .setColor(0xFFE5262F.toInt())
             .setContentText("Working on your file…")
             .setProgress(0, 0, true)
             .setOngoing(true)

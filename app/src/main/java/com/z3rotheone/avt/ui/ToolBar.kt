@@ -32,8 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,10 +89,9 @@ fun EditorTop(onBack: () -> Unit, onSave: (() -> Unit)?) {
             contentAlignment = Alignment.Center
         ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
         Spacer(Modifier.weight(1f))
-        if (onSave != null) Button(
-            onSave, Modifier.heightIn(min = 44.dp), shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Toolz.Purple, contentColor = Toolz.OnPurple)
-        ) { Text("Save", style = MaterialTheme.typography.titleSmall) }
+        if (onSave != null) MainButton(
+            "Save", onSave, tall = 44.dp, round = 12.dp, style = MaterialTheme.typography.titleSmall
+        )
     }
 }
 

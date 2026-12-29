@@ -45,7 +45,7 @@ fun TrimPanel(ed: VideoEditor) {
             enabled = c.end - c.start - into > Clip.SHORTEST && into > Clip.SHORTEST
         ) { Text("Cut after", maxLines = 1) }
     }
-    Note("Cuts at the purple line. You can also drag the white ends of the clip.")
+    Note("Cuts at the red line. You can also drag the white ends of the clip.")
     TimeRow("Start", c.start, { ed.trim(c.id, it.coerceAtMost(c.end - Clip.SHORTEST), c.end, true, nudge = true) }) {
         ed.trim(c.id, c.start + into, c.end, true)
     }
