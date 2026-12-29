@@ -274,7 +274,7 @@ class VideoTest {
         Log.i("AT", "flung to $most of $total")
         assertTrue("flinging should get to the end: $most of $total", most > total - 0.2)
         repeat(3) {
-            line.performTouchInput { swipeRight(centerX - 150.dp.toPx(), centerX + 110.dp.toPx(), 70) }
+            line.performTouchInput { swipeRight(centerX - 110.dp.toPx(), centerX + 150.dp.toPx(), 70) }
             rule.waitForIdle()
         }
         Log.i("AT", "and back to ${ed.position}")
