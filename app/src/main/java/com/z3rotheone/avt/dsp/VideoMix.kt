@@ -72,7 +72,7 @@ class MixPart(
 object VideoMix {
     const val RATE = 48_000
     private const val BLOCK = 4096
-    private const val EDGE = RATE / 250 // 4 ms, enough to hide a click at a cut
+    private const val EDGE = RATE / 250L // 4 ms, enough to hide a click at a cut
 
     fun frames(parts: List<MixPart>): Long = (parts.sumOf { it.seconds } * RATE).roundToLong()
 
@@ -82,9 +82,12 @@ object VideoMix {
         music: MusicTrack?,
         sink: (FloatBuf) -> Unit,
         onProgress: (Float) -> Unit = {},
-        cancelled: () -> Boolean = { false }
+        cancelled: () -> Boolean = { false },
+        /** Seconds each clip's own sound takes to fade at a cut. The song carries on across it. */
+        cutFade: Double = 0.0
     ) {
         val total = frames(parts)
+        val edge = maxOf(EDGE, (cutFade * RATE).toLong())
         val song = music?.takeIf { it.gain > 0f }?.let { MusicSource(it, total) }
         val limiter = Limiter(RATE)
         val songBlock = FloatArray(BLOCK * 2)
@@ -113,9 +116,10 @@ object VideoMix {
                 val from = (clock * RATE).roundToLong()
                 clock += p.seconds
                 val want = (clock * RATE).roundToLong() - from
-                val fadeIn = !p.continues
-                val fadeOut = parts.getOrNull(i + 1)?.continues != true
-                part(p, want, fadeIn, fadeOut, cancelled, ::put)
+                // The very start and end only need enough to hide a click.
+                val fadeIn = if (p.continues) 0L else if (i == 0) EDGE else edge
+                val fadeOut = if (parts.getOrNull(i + 1)?.continues == true) 0L else if (i == parts.lastIndex) EDGE else edge
+                part(p, want, min(fadeIn, want / 2), min(fadeOut, want / 2), cancelled, ::put)
             }
             limited.clear()
             limiter.flush(limited)
@@ -126,7 +130,7 @@ object VideoMix {
     }
 
     private fun part(
-        p: MixPart, want: Long, fadeIn: Boolean, fadeOut: Boolean,
+        p: MixPart, want: Long, fadeIn: Long, fadeOut: Long,
         cancelled: () -> Boolean, put: (FloatBuf) -> Unit
     ) {
         var done = 0L
@@ -140,9 +144,9 @@ object VideoMix {
             for (i in 0 until n) {
                 val at = done + i
                 var g = p.gain
-                if (fadeIn && at < EDGE) g *= at.toFloat() / EDGE
+                if (at < fadeIn) g *= at.toFloat() / fadeIn
                 val left = want - at
-                if (fadeOut && left < EDGE) g *= left.toFloat() / EDGE
+                if (left < fadeOut) g *= left.toFloat() / fadeOut
                 out.data[i * 2] *= g
                 out.data[i * 2 + 1] *= g
             }

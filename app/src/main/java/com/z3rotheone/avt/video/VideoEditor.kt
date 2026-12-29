@@ -315,7 +315,9 @@ class VideoEditor(private val vm: AppViewModel) {
     fun changeShape(s: Shape) = edit { it.copy(shape = s) }
     fun changeFill(on: Boolean) = edit { it.copy(fill = on) }
     fun changeLook(key: String?, l: Look) = edit(key?.let { "look$it" }) { it.copy(look = l) }
-    fun changeFades(fadeIn: Boolean, fadeOut: Boolean) = edit { it.copy(fadeIn = fadeIn, fadeOut = fadeOut) }
+    fun fadeIn(on: Boolean) = edit { it.copy(fadeIn = on) }
+    fun fadeOut(on: Boolean) = edit { it.copy(fadeOut = on) }
+    fun fadeCuts(on: Boolean) = edit { it.copy(fadeCuts = on) }
 
     // ---- Text ----
 
@@ -414,6 +416,7 @@ class VideoEditor(private val vm: AppViewModel) {
     suspend fun make(p: Project, first: VideoSpec, cap: Long?, sound: File?, cancelled: () -> Boolean): Made {
         var spec = first
         var good: Made? = null
+        var before: Long? = null // size of the last try at this picture size, if it was too big
         var pass = 1
         try {
             while (true) {
@@ -446,16 +449,22 @@ class VideoEditor(private val vm: AppViewModel) {
                 } else {
                     out.delete()
                     if (good != null) return good
-                    if (pass >= 6) throw AudioException(
+                    if (pass >= 8) throw AudioException(
                         "This video couldn't be squeezed under ${cap / 1_000_000} MB. Trim it shorter and try again."
                     )
-                    val next = Plan.correct(spec, got, cap, p.seconds, 0.92 - 0.04 * (pass - 1))
-                    val smaller = Plan.sides(p.facts()).firstOrNull { it < spec.shortSide }
-                    spec = if (next < Plan.cleanBps(spec.width, spec.height, spec.fps) * 0.25 && smaller != null) {
-                        // The encoder won't go any lower at this size, so shrink the picture.
-                        val (w, h) = Plan.size(smaller, p.aspect)
-                        spec.copy(shortSide = smaller, width = w, height = h, videoBps = next)
-                    } else spec.copy(videoBps = next)
+                    val next = Plan.correct(spec, got, cap, p.seconds, 0.93)
+                    val f = p.facts()
+                    val smaller = Plan.sides(f).firstOrNull { it < spec.shortSide }?.let { Plan.fit(f, it, spec.fps, cap) }
+                    // Asked for less and got the same: a busy picture has reached the encoder's
+                    // floor at this size, so only a smaller picture will help.
+                    val stuck = before.let { it != null && got > it * 0.93 }
+                    spec = if (smaller != null && (stuck || next < Plan.cleanBps(spec.width, spec.height, spec.fps) * 0.25)) {
+                        before = null
+                        smaller
+                    } else {
+                        before = got
+                        spec.copy(videoBps = next)
+                    }
                 }
                 pass++
             }
@@ -474,12 +483,15 @@ class VideoEditor(private val vm: AppViewModel) {
                 val parts = p.clips.mapIndexed { i, c ->
                     val gain = p.gainOf(c)
                     val s = sounds[c.id]
-                    val joins = i > 0 && p.clips[i - 1].runsInto(c)
+                    val joins = i > 0 && !p.fadeCuts && p.clips[i - 1].runsInto(c)
                     if (s == null) MixPart(null, 0.0, c.end - c.start, c.speed, 0f, joins)
                     else MixPart(s.first, c.start - s.second, c.end - s.second, c.speed, gain, joins)
                 }
                 WavSink(out, VideoMix.RATE, false).use { sink ->
-                    VideoMix.render(parts, p.song?.track(), sink::write, { onProgress(0.6f + it * 0.4f) }, cancelled)
+                    VideoMix.render(
+                        parts, p.song?.track(), sink::write, { onProgress(0.6f + it * 0.4f) }, cancelled,
+                        cutFade = if (p.fadeCuts) Project.DIP else 0.0
+                    )
                     sink.finish()
                 }
             } catch (e: Throwable) {

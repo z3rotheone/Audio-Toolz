@@ -282,7 +282,6 @@ private fun Stage(ed: VideoEditor, tab: VideoTab) {
             Canvas(Modifier.fillMaxSize()) {
                 val black = p.blackAt(ed.position)
                 val editing = tab == VideoTab.TEXT && !ed.playing
-                if (black > 0f) drawRect(Color.Black, alpha = black)
                 drawIntoCanvas { canvas ->
                     p.captions.forEach {
                         if (it.shownAt(ed.position) || (editing && it.id == ed.captionId)) {
@@ -290,6 +289,7 @@ private fun Stage(ed: VideoEditor, tab: VideoTab) {
                         }
                     }
                 }
+                if (black > 0f) drawRect(Color.Black, alpha = black)
                 if (editing) ed.caption?.let {
                     val b = CaptionPainter.bounds(it, size.width, size.height)
                     drawRoundRect(

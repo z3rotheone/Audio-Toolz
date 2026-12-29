@@ -3,6 +3,8 @@
 package com.z3rotheone.avt.video
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -38,6 +40,11 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     /** While a clip's edge is being dragged: that clip, playing from its uncut source. */
     private var peeking: Clip? = null
 
+    /** The screen area is ready to draw on. Decoders started before that can stay black. */
+    private var screen = false
+    private var waiting = false
+    private val main = Handler(Looper.getMainLooper())
+
     /** What the person asked for, whether or not the first frame is ready yet. */
     val isPlaying: Boolean get() = player.playWhenReady && player.playbackState != Player.STATE_ENDED
 
@@ -53,6 +60,11 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) player.playWhenReady = false
                 onChange()
+            }
+
+            override fun onSurfaceSizeChanged(width: Int, height: Int) {
+                screen = width > 0 && height > 0
+                if (screen) prepareIfWaiting()
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onChange()
@@ -76,8 +88,16 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
         }
         val i = p.indexAt(at)
         player.setMediaSources(p.clips.map(::source), i, local(i, at))
-        player.prepare()
+        waiting = true
+        // A project that opens on a photo may never need the video area, so don't wait for ever.
+        if (screen) prepareIfWaiting() else main.postDelayed(::prepareIfWaiting, 1_000)
         tune()
+    }
+
+    private fun prepareIfWaiting() {
+        if (!waiting) return
+        waiting = false
+        player.prepare()
     }
 
     /** Takes in changes that don't need the clips loaded again: speed, volume, captions. */
@@ -184,6 +204,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     fun detach(view: TextureView) = player.clearVideoTextureView(view)
 
     fun release() {
+        waiting = false
         music.unload()
         player.release()
     }

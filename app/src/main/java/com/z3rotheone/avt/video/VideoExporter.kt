@@ -128,9 +128,10 @@ class VideoExporter(private val context: Context) {
             parts += EditedMediaItemSequence.withAudioFrom(listOf(track))
         }
         val over = ArrayList<Effect>()
-        if (!p.look.isPlain || p.fadeIn || p.fadeOut) over += Colours(p)
+        if (!p.look.isPlain) over += Colours(p.look)
         val words = p.captions.filter { it.text.isNotBlank() }
         if (words.isNotEmpty()) over += OverlayEffect(listOf(CaptionLayer(words, s.width, s.height)))
+        if (p.fades) over += Fades(p)
         return Composition.Builder(parts)
             .setEffects(Effects(emptyList(), over))
             .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)

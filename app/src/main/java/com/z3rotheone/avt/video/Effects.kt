@@ -48,17 +48,17 @@ class Placement(private val clip: Clip, private val fill: Boolean, private val o
     override fun getGlTextureMinFilter(): Int = C.TEXTURE_MIN_FILTER_LINEAR_MIPMAP_LINEAR
 }
 
-/** The colour look, plus fading from and to black. */
-class Colours(private val project: Project) : RgbMatrix {
-    private val look = project.look.forGl()
-    private val fades = project.fadeIn || project.fadeOut
+/** The colour look. */
+class Colours(look: Look) : RgbMatrix {
+    private val table = look.forGl()
+    override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray = table
+}
 
+/** Fading from, to and through black. Goes last, so it covers the captions as well. */
+class Fades(private val project: Project) : RgbMatrix {
     override fun getMatrix(presentationTimeUs: Long, useHdr: Boolean): FloatArray {
-        if (!fades) return look
         val clear = 1f - project.blackAt(presentationTimeUs / 1e6)
-        if (clear >= 1f) return look
-        // Scale the red, green and blue rows and leave the last one alone.
-        return FloatArray(16) { if (it % 4 == 3) look[it] else look[it] * clear }
+        return FloatArray(16) { if (it == 15) 1f else if (it % 5 == 0) clear else 0f }
     }
 }
 

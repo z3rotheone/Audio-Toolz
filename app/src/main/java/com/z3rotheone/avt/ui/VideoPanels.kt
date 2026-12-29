@@ -37,7 +37,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -73,13 +72,16 @@ private fun ToolTile(icon: ImageVector, label: String, enabled: Boolean = true, 
             .clip(RoundedCornerShape(14.dp))
             .background(Toolz.PanelHigh)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.4f)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(icon, null, Modifier.size(22.dp), tint = Toolz.PurpleSoft)
-        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        val strength = if (enabled) 1f else 0.38f
+        Icon(icon, null, Modifier.size(22.dp), tint = Toolz.PurpleSoft.copy(alpha = strength))
+        Text(
+            label, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            color = Toolz.Text.copy(alpha = strength)
+        )
     }
 }
 
@@ -130,6 +132,10 @@ fun SoundPanel(ed: VideoEditor, pickers: Pickers) {
     val p = ed.project
     val c = ed.current ?: return
     Panel {
+        if (p.clips.none { it.sound }) {
+            Note(if (p.clips.size == 1) "This video has no sound of its own." else "These clips have no sound of their own.")
+            return@Panel
+        }
         SwitchRow("Mute the video", "Turns off the sound it was recorded with", p.mute, ed::mute)
         if (!p.mute) {
             SliderRow("Video volume", p.volume, 0f..1f, percent(p.volume), onChange = ed::changeVolume)
@@ -212,8 +218,9 @@ fun LookPanel(ed: VideoEditor) {
         if (!l.isPlain) TextButton({ ed.changeLook(null, Look()) }) { Text("Reset the look") }
     }
     Panel {
-        SwitchRow("Fade in from black", null, p.fadeIn) { ed.changeFades(it, p.fadeOut) }
-        SwitchRow("Fade out to black", null, p.fadeOut) { ed.changeFades(p.fadeIn, it) }
+        if (p.clips.size > 1) SwitchRow("Fade between clips", null, p.fadeCuts, ed::fadeCuts)
+        SwitchRow("Fade in from black", null, p.fadeIn, ed::fadeIn)
+        SwitchRow("Fade out to black", null, p.fadeOut, ed::fadeOut)
     }
 }
 

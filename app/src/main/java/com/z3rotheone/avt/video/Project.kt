@@ -2,6 +2,7 @@ package com.z3rotheone.avt.video
 
 import android.net.Uri
 import com.z3rotheone.avt.dsp.PcmClip
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -107,6 +108,8 @@ data class Project(
     val look: Look = Look(),
     val fadeIn: Boolean = false,
     val fadeOut: Boolean = false,
+    /** Dip to black for a moment at every cut, instead of jumping straight to the next clip. */
+    val fadeCuts: Boolean = false,
     val captions: List<Caption> = emptyList(),
     val mute: Boolean = false,
     val volume: Float = 1f,
@@ -129,13 +132,19 @@ data class Project(
     val hasSound: Boolean
         get() = clips.any { gainOf(it) > 0f } || song.let { it != null && it.volume > 0f }
 
-    /** How dark the fade in and out make the picture at [sec]: 0 is clear, 1 is black. */
+    val fades: Boolean get() = fadeIn || fadeOut || fadeCuts
+
+    /** How dark the fades make the picture at [sec]: 0 is clear, 1 is black. */
     fun blackAt(sec: Double): Float {
         val len = min(FADE, seconds / 3)
         if (len <= 0) return 0f
         var clear = 1.0
         if (fadeIn && sec < len) clear = min(clear, sec / len)
         if (fadeOut && sec > seconds - len) clear = min(clear, (seconds - sec) / len)
+        if (fadeCuts) for (cut in starts.drop(1)) {
+            val away = abs(sec - cut)
+            if (away < DIP) clear = min(clear, away / DIP)
+        }
         return (1 - clear.coerceIn(0.0, 1.0)).toFloat()
     }
 
@@ -155,5 +164,8 @@ data class Project(
 
     companion object {
         private const val FADE = 1.0
+
+        /** Seconds either side of a cut that a fade between clips takes. */
+        const val DIP = 0.3
     }
 }

@@ -1,5 +1,6 @@
 package com.z3rotheone.avt
 
+import android.content.ContentValues
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
@@ -9,6 +10,7 @@ import android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
 import android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
 import android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
 import android.net.Uri
+import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -21,6 +23,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.z3rotheone.avt.media.SavedFile
 import com.z3rotheone.avt.video.Look
 import com.z3rotheone.avt.video.Plan
@@ -42,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 import kotlin.math.abs
 
 /** Edits real videos, saves them, and measures what came out. */
@@ -131,6 +137,7 @@ class VideoTest {
         assertEquals(8.0, ed.project.seconds, 0.05)
         Thread.sleep(1500)
         shot("90-video-open")
+        assertPicture("after opening")
         rule.runOnUiThread { ed.togglePlay() }
         Thread.sleep(2500)
         rule.runOnUiThread { ed.tick() }
@@ -139,6 +146,7 @@ class VideoTest {
         rule.runOnUiThread { ed.togglePlay() }
         rule.waitUntil(5_000) { !ed.playing }
         shot("91-video-paused")
+        assertPicture("after playing")
         val (_, m) = save("sync out")
         assertEquals(640, m.w); assertEquals(360, m.h)
         assertEquals(8.0, m.sec, 0.1)
@@ -171,6 +179,7 @@ class VideoTest {
         ui { ed.move(-1) }
         assertEquals(2f, ed.project.clips[0].speed)
         shot("94-video-moved")
+        assertPicture("after moving a clip")
         val (_, m) = save("cut speed reorder")
         assertEquals(3.5, m.sec, 0.1)
         assertTrue("${m.fps}", abs(m.fps - 30) < 1.5)
@@ -241,9 +250,10 @@ class VideoTest {
         rule.onNodeWithText("Fill the frame").performClick()
         ui { ed.seek(7.2) }
         shot("98-video-shape")
+        assertPicture("after a photo and a tall video")
         rule.onNodeWithText("Look").performClick()
         rule.onNodeWithText("Warm").performClick()
-        ui { ed.changeLook("b", ed.project.look.copy(brightness = 0.2f)); ed.changeFades(true, true) }
+        ui { ed.changeLook("b", ed.project.look.copy(brightness = 0.2f)); ed.fadeIn(true); ed.fadeOut(true); ed.fadeCuts(true) }
         rule.onNodeWithText("Text").performClick()
         rule.onNodeWithText("Add text").performClick()
         ui { ed.changeCaption("words") { it.copy(text = "Hello from AVT") } }
@@ -292,6 +302,62 @@ class VideoTest {
             val best = made.spec.videoBps >= made.spec.ceilingBps * 0.97
             assertTrue("only ${got * 100 / cap}% of the limit used", got > cap * 0.7 || best)
         }
+    }
+
+    /** The way people really start: tap the tool, pick from the phone's gallery. */
+    @Test
+    fun picksFromTheGallery() {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "gallery clip.mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/Test")
+        }
+        val r = context.contentResolver
+        val item = r.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)!!
+        inst.context.assets.open("tall.mp4").use { i -> r.openOutputStream(item)!!.use { i.copyTo(it) } }
+        try {
+            Thread.sleep(1500)
+            rule.onNodeWithText(Tool.VIDEO.title).performScrollTo().performClick()
+            val device = UiDevice.getInstance(inst)
+            val pick = device.wait(Until.findObject(By.descContains("ideo taken")), 15_000)
+            Thread.sleep(1000)
+            raw("106-gallery")
+            assertNotNull("no video in the gallery picker", pick)
+            pick.click()
+            Thread.sleep(1500)
+            raw("107-gallery-picked")
+            val add = device.wait(Until.findObject(By.text(Pattern.compile("(?i)(add|done).*"))), 5_000)
+            assertNotNull("no Add button in the gallery picker", add)
+            add.click()
+            rule.waitUntil(20_000) { vm.busy == null && vm.editor?.project?.clips?.size == 1 }
+            Log.i("AT", "from the gallery: ${ed.project.clips}")
+            assertEquals(null, vm.message)
+            assertEquals(4.0, ed.project.seconds, 0.1)
+            Thread.sleep(1500)
+            shot("108-gallery-open")
+            val (_, m) = save("from gallery", SizeCap.MB10)
+            assertTrue(m.bytes <= 10_000_000)
+        } finally {
+            r.delete(item, null, null)
+        }
+    }
+
+    private fun raw(name: String) {
+        val b = inst.uiAutomation.takeScreenshot()
+        File(shots, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The preview has to show a picture, not a black box. Reads the colours back off the screen. */
+    private fun assertPicture(where: String) {
+        val b = inst.uiAutomation.takeScreenshot()
+        val box = rule.onNodeWithContentDescription("Video preview").fetchSemanticsNode().boundsInWindow
+        var lit = 0
+        for (i in 1..9) for (j in 1..9) {
+            val p = b.getPixel((box.left + box.width * i / 10).toInt(), (box.top + box.height * j / 10).toInt())
+            if (android.graphics.Color.red(p) + android.graphics.Color.green(p) + android.graphics.Color.blue(p) > 120) lit++
+        }
+        Log.i("AT", "$where: $lit of 81 spots lit")
+        assertTrue("$where: the preview is black", lit > 40)
     }
 
     @Test
