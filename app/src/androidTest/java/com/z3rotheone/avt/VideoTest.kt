@@ -264,6 +264,7 @@ class VideoTest {
     fun flingsAcrossClips() {
         open("sync.mp4", "tall.mp4", "photo.jpg", "busy.mp4")
         ui { ed.seek(0.0) }
+        ui { ed.changeFill(true) } // so the tall clip covers the whole frame too
         val before = ed.project
         val total = before.seconds
         var most = 0.0
