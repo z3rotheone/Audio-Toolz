@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,7 +59,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.z3rotheone.avt.Side
 import kotlinx.coroutines.delay
 
 /** Rounded dark gray block that groups one set of controls. */
@@ -219,6 +219,22 @@ fun ToolzSlider(
     )
 }
 
+/** Name, slider and value on one line, for where height is tight. */
+@Composable
+fun SlimSlider(
+    title: String, value: Float, range: ClosedFloatingPointRange<Float>, readout: String, onChange: (Float) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, Modifier.width(48.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
+        Box(Modifier.weight(1f)) { ToolzSlider(value, range, title, onChange = onChange) }
+        Text(
+            readout, Modifier.width(44.dp), textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+            style = MaterialTheme.typography.titleSmall.merge(Digits),
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    }
+}
+
 /** For sliders that go both ways: filled from zero, so it's plain which way and how far. */
 @Composable
 private fun MiddleTrack(at: Float, zero: Float, main: Color) = Canvas(
@@ -301,7 +317,7 @@ fun Stepper(value: String, unit: String?, less: String, more: String, onLess: ()
             Modifier.weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, style = MaterialTheme.typography.displaySmall.merge(Digits), color = Toolz.RedSoft)
+            Text(value, style = MaterialTheme.typography.displaySmall.merge(Digits), color = MaterialTheme.colorScheme.onPrimaryContainer)
             if (unit != null) Text(
                 unit,
                 style = MaterialTheme.typography.bodyMedium,
@@ -313,16 +329,16 @@ fun Stepper(value: String, unit: String?, less: String, more: String, onLess: ()
     }
 }
 
-/** Icon on a tile in the colour of this side of the app. */
+/** A black icon on a white tile. */
 @Composable
-fun IconTile(icon: ImageVector, side: Side, size: Dp = 46.dp) {
+fun IconTile(icon: ImageVector, size: Dp) {
     Box(
         Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.31f))
-            .background(side.tint.fill),
+            .background(Toolz.ToolFill),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, null, Modifier.size(size * 0.56f), tint = side.tint.on) }
+    ) { Icon(icon, null, Modifier.size(size * 0.56f), tint = Toolz.OnTool) }
 }
 
 @Composable
@@ -331,7 +347,7 @@ fun NumberDot(text: String) {
         Modifier
             .size(28.dp)
             .clip(CircleShape)
-            .background(Toolz.RedDeep),
+            .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center
-    ) { Text(text, style = MaterialTheme.typography.labelMedium.merge(Digits), color = Toolz.RedSoft) }
+    ) { Text(text, style = MaterialTheme.typography.labelMedium.merge(Digits), color = MaterialTheme.colorScheme.onPrimaryContainer) }
 }

@@ -12,7 +12,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.z3rotheone.avt.Side
 
 object Toolz {
     // Black with a little red in it.
@@ -36,30 +35,21 @@ object Toolz {
         0f to Color(0xFF7A0C18), 0.24f to Color(0xFF45070F), 0.6f to Color(0xFF15080A), 1f to Color(0xFF070405)
     )
 
+    // Tools are black and white everywhere.
+    val Tool = Color.White
+    val OnTool = Color(0xFF1A1315)
+    val ToolDeep = Color(0xFF4B4549)
+    val ToolFill = Brush.linearGradient(listOf(Color.White, Color(0xFFC9C1C4)))
+
+    // Sound waves: what has played, what is still to come, and what has been left out.
+    val WaveDone = Color.White
+    val Wave = Color(0xFFA0969A)
+    val WaveIdle = Color(0xFF5E5058)
+
     val Text = Color(0xFFF8F2F3)
     val TextDim = Color(0xFFBBABAE)
-    val WaveIdle = Color(0xFF5E5058)
     val Good = Color(0xFF63D98C)
 }
-
-/** One side's own colour, for its tools, sliders and picked choices. [fill] is the same as a gradient. */
-class Tint(val main: Color, val on: Color, val soft: Color, val deep: Color, val fill: Brush)
-
-private val white = Tint(
-    Color.White, Color(0xFF1A1315), Color.White, Color(0xFF4B4549),
-    Brush.linearGradient(listOf(Color.White, Color(0xFFC9C1C4)))
-)
-private val red = Tint(
-    Toolz.Red, Toolz.OnRed, Toolz.RedSoft, Toolz.RedDeep,
-    Brush.linearGradient(listOf(Color(0xFFFF7078), Color(0xFFD92430)))
-)
-
-/** Video tools are white. Audio and picture tools are the red of the app. */
-val Side.tint: Tint
-    get() = when (this) {
-        Side.VIDEO -> white
-        Side.AUDIO, Side.PICS -> red
-    }
 
 private val scheme = darkColorScheme(
     primary = Toolz.Red,
@@ -98,19 +88,15 @@ private val type = Typography().run {
     )
 }
 
-/** Gives everything inside the colour of its side of the app. */
+private val tools = scheme.copy(
+    primary = Toolz.Tool, onPrimary = Toolz.OnTool, primaryContainer = Toolz.ToolDeep, onPrimaryContainer = Toolz.Tool,
+    secondary = Toolz.Tool, onSecondary = Toolz.OnTool, secondaryContainer = Toolz.ToolDeep,
+    onSecondaryContainer = Toolz.Tool, tertiary = Toolz.Tool
+)
+
+/** For everything that edits: black and white. Red is left for the app itself and for finishing a job. */
 @Composable
-fun SideTheme(side: Side, content: @Composable () -> Unit) {
-    val t = side.tint
-    MaterialTheme(
-        colorScheme = scheme.copy(
-            primary = t.main, onPrimary = t.on, primaryContainer = t.deep, onPrimaryContainer = t.soft,
-            secondary = t.soft, onSecondary = t.on, secondaryContainer = t.deep, onSecondaryContainer = t.soft,
-            tertiary = t.main
-        ),
-        content = content
-    )
-}
+fun ToolTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = tools, content = content)
 
 /** Digits that all take the same width, so running times don't jiggle. */
 val Digits = TextStyle(fontFeatureSettings = "tnum")

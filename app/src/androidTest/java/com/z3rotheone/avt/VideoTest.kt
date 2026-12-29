@@ -16,6 +16,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -35,6 +37,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.z3rotheone.avt.media.SavedFile
+import com.z3rotheone.avt.video.CaptionPainter
 import com.z3rotheone.avt.video.Crop
 import com.z3rotheone.avt.video.Look
 import com.z3rotheone.avt.video.Plan
@@ -418,6 +421,80 @@ class VideoTest {
         }
         rule.waitForIdle()
         rule.onNodeWithText("Change words").assertExists()
+    }
+
+    /** Words turned with the slider look the same in the file, and can be tapped where they really are. */
+    @Test
+    fun turnsWords() {
+        open("sync.mp4")
+        ui { ed.seek(2.6) }
+        tool("Text")
+        rule.onNodeWithContentDescription("Words").performTextInput("SIDEWAYS")
+        rule.onNodeWithContentDescription("Done typing").performClick()
+        rule.waitForIdle()
+        ui { ed.changeCaption(null) { it.copy(y = 0.5f, size = 0.12f) } }
+        shot("144-text-sliders")
+        fun turn(to: Float) {
+            rule.onNodeWithContentDescription("Rotate").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(to) }
+            rule.waitForIdle()
+        }
+        // Whole degrees, and close to level or halfway snaps to it.
+        turn(20.4f); assertEquals(20f, ed.caption!!.angle, 0f)
+        shot("145-text-turned")
+        turn(1.8f); assertEquals(0f, ed.caption!!.angle, 0f)
+        turn(-43.5f); assertEquals(-45f, ed.caption!!.angle, 0f)
+        // Dragging the slider is one step to undo.
+        val before = ed.project
+        rule.onNodeWithContentDescription("Rotate").performTouchInput { swipeRight(centerX - 60, centerX + 120, 300) }
+        rule.waitForIdle()
+        Log.i("AT", "slid to ${ed.caption!!.angle} degrees")
+        assertTrue("${ed.caption!!.angle}", ed.caption!!.angle > 20f)
+        turn(90f)
+        assertEquals(90f, ed.caption!!.angle, 0f)
+        shot("146-text-upright")
+        val c = ed.caption!!
+        val box = rule.onNodeWithContentDescription("Video preview").fetchSemanticsNode().size
+        val long = CaptionPainter.bounds(c, box.width.toFloat(), box.height.toFloat()).width()
+        fun hit(dx: Float, dy: Float) =
+            CaptionPainter.hit(c, box.width / 2f + dx, box.height / 2f + dy, box.width.toFloat(), box.height.toFloat())
+        assertTrue("the end of the words, now above the middle", hit(0f, -long * 0.4f) && hit(0f, long * 0.4f))
+        assertTrue("where the end was before turning", !hit(long * 0.4f, 0f) && !hit(-long * 0.4f, 0f))
+        rule.onNodeWithContentDescription("Done").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Change words").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Video preview").performTouchInput { click(Offset(centerX, centerY - long * 0.4f)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Change words").assertExists()
+        rule.onNodeWithContentDescription("Done").performClick()
+        rule.waitForIdle()
+        assertTrue(ed.project != before)
+
+        Thread.sleep(800)
+        val r = rule.onNodeWithContentDescription("Video preview").fetchSemanticsNode().boundsInWindow
+        val seen = Bitmap.createBitmap(
+            inst.uiAutomation.takeScreenshot(), r.left.toInt() + 2, r.top.toInt() + 2, r.width.toInt() - 4, r.height.toInt() - 4
+        )
+        val (f, _) = save("turned words")
+        fun frame(uri: Uri) = MediaMetadataRetriever().run {
+            setDataSource(context, uri)
+            getFrameAtTime(2_600_000, MediaMetadataRetriever.OPTION_CLOSEST)!!.also { release() }.copy(Bitmap.Config.ARGB_8888, false)
+        }
+        val got = frame(f.uri)
+        val plain = frame(ed.project.clips.single().uri)
+        val off = difference(seen, got)
+        // The part of the picture that changed is where the words are: tall and narrow, in the middle.
+        var x0 = got.width; var x1 = 0; var y0 = got.height; var y1 = 0
+        for (y in 0 until got.height) for (x in 0 until got.width) {
+            val i = got.getPixel(x, y)
+            val j = plain.getPixel(x, y)
+            val d = intArrayOf(0, 8, 16).sumOf { s -> abs((i shr s and 255) - (j shr s and 255)) }
+            if (d > 330) { x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y) }
+        }
+        Log.i("AT", "turned words cover $x0..$x1 by $y0..$y1 of ${got.width}x${got.height}, screen and file differ by $off")
+        assertTrue("screen and file differ by $off", off < 14)
+        assertTrue("not standing up", y1 - y0 > (x1 - x0) * 2)
+        assertEquals(got.width / 2f, (x0 + x1) / 2f, 12f)
+        assertEquals(got.height / 2f, (y0 + y1) / 2f, 12f)
     }
 
     /** Opens every tool once, for a look at each panel. */

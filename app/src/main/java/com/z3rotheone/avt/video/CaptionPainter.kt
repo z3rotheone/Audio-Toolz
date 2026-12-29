@@ -9,8 +9,10 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.graphics.ColorUtils
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /** Draws captions. The preview and the saved video share this, so they always match. */
 object CaptionPainter {
@@ -22,6 +24,7 @@ object CaptionPainter {
         val px = paint.textSize
         val dark = ColorUtils.calculateLuminance(c.color) < 0.35
         canvas.save()
+        if (c.angle != 0f) canvas.rotate(c.angle, c.x * w, c.y * h)
         if (c.style == CaptionStyle.BOX) {
             val back = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = if (dark) 0xE6FFFFFF.toInt() else 0xB8000000.toInt()
@@ -46,7 +49,18 @@ object CaptionPainter {
         canvas.restore()
     }
 
-    /** The space the words take up, with a little room around them. */
+    /** Whether a point is on the words, or within [reach] of them, whichever way they are turned. */
+    fun hit(c: Caption, px: Float, py: Float, w: Float, h: Float, reach: Float = 0f): Boolean {
+        // Turn the point back instead of turning the words.
+        val a = Math.toRadians(-c.angle.toDouble())
+        val dx = px - c.x * w
+        val dy = py - c.y * h
+        val x = c.x * w + (dx * cos(a) - dy * sin(a)).toFloat()
+        val y = c.y * h + (dx * sin(a) + dy * cos(a)).toFloat()
+        return bounds(c, w, h).run { x >= left - reach && x <= right + reach && y >= top - reach && y <= bottom + reach }
+    }
+
+    /** The space the words take up before they are turned, with a little room around them. */
     fun bounds(c: Caption, w: Float, h: Float): RectF {
         val paint = paint(c, w, h)
         val layout = layout(c, paint, w)

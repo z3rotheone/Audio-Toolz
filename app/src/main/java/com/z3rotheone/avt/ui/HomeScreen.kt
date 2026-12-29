@@ -173,17 +173,16 @@ fun Waiting(name: String, hint: String, onDismiss: () -> Unit) {
 
 @Composable
 private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
-    val t = side.tint
     val shape = RoundedCornerShape(28.dp)
     Box(
         modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(t.deep, Toolz.Panel, Toolz.Bg)))
-            .border(1.dp, Brush.verticalGradient(listOf(t.main.copy(alpha = 0.45f), t.main.copy(alpha = 0.08f))), shape)
+            .background(Brush.horizontalGradient(listOf(Toolz.ToolDeep, Toolz.Panel, Toolz.Bg)))
+            .border(1.dp, Brush.verticalGradient(listOf(Toolz.Tool.copy(alpha = 0.45f), Toolz.Tool.copy(alpha = 0.08f))), shape)
             .clickable(role = Role.Button, onClick = onClick)
     ) {
-        Canvas(Modifier.fillMaxSize()) { art(side, t.main) }
+        Canvas(Modifier.fillMaxSize()) { art(side, Toolz.Tool) }
         Row(
             Modifier
                 .fillMaxHeight()
@@ -192,12 +191,9 @@ private fun SideButton(side: Side, modifier: Modifier, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            IconTile(side.icon, side, 60.dp)
+            IconTile(side.icon, 60.dp)
             Column {
-                Text(
-                    side.label, color = t.main,
-                    style = MaterialTheme.typography.headlineMedium
-                )
+                Text(side.label, color = Toolz.Tool, style = MaterialTheme.typography.headlineMedium)
                 Text(side.blurb, style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim)
             }
         }

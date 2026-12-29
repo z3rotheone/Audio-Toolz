@@ -2,6 +2,7 @@ package com.z3rotheone.avt.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +49,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -184,7 +184,8 @@ fun PicScreen(vm: AppViewModel, ed: PicEditor, pickers: Pickers) {
                         }
                     }
                     val t = tool
-                    if (t == null) Box(Modifier.padding(bottom = 10.dp)) {
+                    // The same black deck as in the video editor.
+                    if (t == null) Box(Modifier.background(Toolz.Bg).padding(vertical = 8.dp)) {
                         ToolBar(PicTool.entries.map { ToolItem(it.label, it.icon) { pick(it) } })
                     } else ToolPanel(t.label, ::closeTool) {
                         when (t) {
@@ -199,7 +200,7 @@ fun PicScreen(vm: AppViewModel, ed: PicEditor, pickers: Pickers) {
                     }
                 }
             }
-            Floor(if (crop != null || typing || tool != null) Toolz.Panel else Color.Transparent)
+            Floor(if (crop != null || typing || tool != null) Toolz.Panel else Toolz.Bg)
         }
     }
 

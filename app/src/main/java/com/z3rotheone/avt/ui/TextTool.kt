@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -67,6 +69,8 @@ import com.z3rotheone.avt.video.CaptionFont
 import com.z3rotheone.avt.video.CaptionPainter
 import com.z3rotheone.avt.video.CaptionStyle
 import com.z3rotheone.avt.video.TextHost
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // The text tool, shared by videos and pictures.
 
@@ -148,6 +152,12 @@ fun TextPanel(host: TextHost, onType: () -> Unit, timing: (@Composable (Caption)
         Note(if (host.captions.isEmpty()) "Put a title or a caption on the picture." else "Tap some words on the picture to change them.")
         return
     }
+    Column {
+        SlimSlider("Size", c.size, 0.03f..0.4f, percent(c.size / 0.4f)) { v -> host.changeCaption("size") { it.copy(size = v) } }
+        SlimSlider("Rotate", c.angle, -180f..180f, "${c.angle.roundToInt()}°") { v ->
+            host.changeCaption("angle") { it.copy(angle = turnTo(v)) }
+        }
+    }
     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
         INKS.forEachIndexed { i, ink ->
             Box(
@@ -175,9 +185,14 @@ fun TextPanel(host: TextHost, onType: () -> Unit, timing: (@Composable (Caption)
     }
     ChoiceStrip(CaptionFont.entries, c.font, { it.label }) { v -> host.changeCaption(null) { it.copy(font = v) } }
     ChoiceStrip(CaptionStyle.entries, c.style, { it.label }) { v -> host.changeCaption(null) { it.copy(style = v) } }
-    SliderRow("Size", c.size, 0.03f..0.4f, percent(c.size / 0.4f)) { v -> host.changeCaption("size") { it.copy(size = v) } }
     Note("Drag the words on the picture to move them. Pinch to resize.")
     timing?.invoke(c)
+}
+
+/** Whole degrees, and a little sticky every 45, so level and upright are easy to hit. */
+private fun turnTo(v: Float): Float {
+    val near = (v / 45).roundToInt() * 45f
+    return if (abs(v - near) < 3) near else v.roundToInt().toFloat()
 }
 
 /** Drag words to move them, pinch to resize them, tap to pick them, tap picked ones to retype them. */
@@ -187,10 +202,7 @@ suspend fun PointerInputScope.dragWords(host: TextHost, onStart: () -> Unit, onR
     val h = size.height.toFloat()
     val hit = host.captions.lastOrNull {
         (host.isShowing(it) || it.id == host.caption?.id) &&
-            CaptionPainter.bounds(it, w, h).run {
-                inset(-18.dp.toPx(), -18.dp.toPx())
-                contains(down.position.x, down.position.y)
-            }
+            CaptionPainter.hit(it, down.position.x, down.position.y, w, h, reach = 18.dp.toPx())
     } ?: return@awaitEachGesture
     val again = hit.id == host.caption?.id
     onStart()
@@ -219,7 +231,7 @@ suspend fun PointerInputScope.dragWords(host: TextHost, onStart: () -> Unit, onR
 
 /** The words on the picture at [p], if there are any showing there. */
 fun wordsAt(host: TextHost, p: Offset, w: Float, h: Float): Caption? = host.captions.lastOrNull {
-    host.isShowing(it) && it.text.isNotBlank() && CaptionPainter.bounds(it, w, h).contains(p.x, p.y)
+    host.isShowing(it) && it.text.isNotBlank() && CaptionPainter.hit(it, p.x, p.y, w, h)
 }
 
 /** Draws the words, and a frame around the ones being worked on. */
@@ -234,13 +246,15 @@ fun DrawScope.words(host: TextHost, editing: Boolean, frame: Color) {
     if (editing) host.caption?.let {
         val b = CaptionPainter.bounds(it, size.width, size.height)
         val dash = 6.dp.toPx()
-        drawRoundRect(
-            Color.Black.copy(alpha = 0.5f), Offset(b.left, b.top), Size(b.width(), b.height()),
-            CornerRadius(6.dp.toPx()), Stroke(3.dp.toPx())
-        )
-        drawRoundRect(
-            frame, Offset(b.left, b.top), Size(b.width(), b.height()),
-            CornerRadius(6.dp.toPx()), Stroke(1.75.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.7f)))
-        )
+        rotate(it.angle, Offset(it.x * size.width, it.y * size.height)) {
+            drawRoundRect(
+                Color.Black.copy(alpha = 0.5f), Offset(b.left, b.top), Size(b.width(), b.height()),
+                CornerRadius(6.dp.toPx()), Stroke(3.dp.toPx())
+            )
+            drawRoundRect(
+                frame, Offset(b.left, b.top), Size(b.width(), b.height()), CornerRadius(6.dp.toPx()),
+                Stroke(1.75.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash * 0.7f)))
+            )
+        }
     }
 }

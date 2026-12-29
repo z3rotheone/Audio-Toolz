@@ -87,6 +87,8 @@ data class Caption(
     val y: Float = 0.82f,
     /** Letter height as a part of the frame's short side. */
     val size: Float = 0.09f,
+    /** Degrees clockwise, around the middle of the text. */
+    val angle: Float = 0f,
     val color: Int = 0xFFFFFFFF.toInt(),
     val font: CaptionFont = CaptionFont.BOLD,
     val style: CaptionStyle = CaptionStyle.OUTLINE,

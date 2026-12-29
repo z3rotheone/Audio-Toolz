@@ -30,7 +30,7 @@ for exact cuts. Every tool works on the clip under the red line.
 
 - **Split** and **Trim:** cut at the red line, or drag the white ends of a clip
 - **Crop:** drag the corners, or pick 1:1, 4:5, 9:16, 16:9, 3:4 or 4:3
-- **Text:** type straight onto the picture, then set the color, font, size and timing
+- **Text:** type straight onto the picture, then set the size, angle, color, font and timing
 - **Music** and **Volume:** add a song or voiceover, mute the video or just one clip
 - **Speed:** 0.25x to 4x, and voices keep their pitch
 - **Filter**, **Adjust** and **Fade:** one-tap looks, brightness, contrast, color, warmth, fades
@@ -44,7 +44,7 @@ set the resolution, FPS and quality yourself.
 
 ## Pics
 
-**Crop**, **rotate** and **flip** a picture, put **text** on it, and use the same **filters** and
+**Crop**, **rotate** and **flip** a picture, put **text** on it at any angle, and use the same **filters** and
 adjustments as the video editor. Saves as JPG or PNG, full size or smaller.
 
 ## Saving and sharing

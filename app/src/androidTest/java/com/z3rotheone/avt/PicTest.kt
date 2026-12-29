@@ -12,12 +12,14 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,6 +32,7 @@ import com.z3rotheone.avt.pics.PicEditor
 import com.z3rotheone.avt.pics.PicFormat
 import com.z3rotheone.avt.pics.PicSize
 import com.z3rotheone.avt.ui.ShareTo
+import com.z3rotheone.avt.video.CaptionStyle
 import com.z3rotheone.avt.video.Crop
 import com.z3rotheone.avt.video.Look
 import com.z3rotheone.avt.video.Style
@@ -246,6 +249,31 @@ class PicTest {
         // Leaving now loses nothing, so it shouldn't ask.
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitUntil(3_000) { vm.tool == null }
+    }
+
+    /** Every style of words, turned, comes out in the picture the way it looks on screen. */
+    @Test
+    fun turnedWordsMatch() {
+        open(asset("photo.jpg"))
+        tool("Text")
+        rule.onNodeWithContentDescription("Words").performTextInput("On a slant")
+        rule.onNodeWithContentDescription("Done typing").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Rotate").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(-30f) }
+        rule.waitForIdle()
+        assertEquals(-30f, ed.caption!!.angle, 0f)
+        shot("147-pics-text-turned")
+        for (s in CaptionStyle.entries) {
+            ui { ed.changeCaption(null) { it.copy(style = s, size = 0.14f) } }
+            rule.onNodeWithContentDescription("Done").performClick()
+            val screen = onScreen(shot("148-pics-turned-${s.name.lowercase()}"))
+            val (_, got) = save("turned ${s.name}", PicFormat.PNG)
+            val off = difference(screen, got, 64)
+            Log.i("AT", "$s turned: screen and file differ by $off")
+            assertTrue("$s: $off", off < 6)
+            ui { vm.dismissResult() }
+            tool("Text")
+        }
     }
 
     @Test

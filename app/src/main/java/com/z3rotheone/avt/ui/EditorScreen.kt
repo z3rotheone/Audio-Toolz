@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.z3rotheone.avt.AppViewModel
 import com.z3rotheone.avt.Room
-import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.SplitMode
 import com.z3rotheone.avt.Tool
 import kotlin.math.abs
@@ -209,14 +208,14 @@ fun Transport(vm: AppViewModel, compare: Boolean) {
             Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Side.AUDIO.tint.fill)
+                .background(Toolz.ToolFill)
                 .clickable(role = Role.Button, onClick = vm::togglePlay),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 if (vm.playing) "Pause" else "Play",
-                Modifier.size(36.dp), tint = Toolz.OnRed
+                Modifier.size(36.dp), tint = Toolz.OnTool
             )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -237,13 +236,13 @@ private fun Half(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (on) Toolz.RedDeep else Toolz.Panel)
+            .background(if (on) MaterialTheme.colorScheme.primary else Toolz.Panel)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
         Text(
             text, style = MaterialTheme.typography.labelMedium,
-            color = if (on) Toolz.RedSoft else Toolz.TextDim
+            color = if (on) MaterialTheme.colorScheme.onPrimary else Toolz.TextDim
         )
     }
 }
@@ -260,7 +259,7 @@ private fun TrimPanel(vm: AppViewModel) {
             Text("New length", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(
                 clock(vm.trimmedSeconds),
-                style = MaterialTheme.typography.titleSmall.merge(Digits), color = Toolz.RedSoft
+                style = MaterialTheme.typography.titleSmall.merge(Digits), color = Toolz.Tool
             )
         }
     }
@@ -326,7 +325,7 @@ private fun SplitPanel(vm: AppViewModel) {
         when (vm.splitMode) {
             SplitMode.MARKS -> {
                 Text(
-                    "Move the white line to where you want a cut, then add it. Drag a cut to move it.",
+                    "Move the red line to where you want a cut, then add it. Drag a cut to move it.",
                     style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -378,7 +377,7 @@ private fun SplitPanel(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodyLarge.merge(Digits)
                 )
                 IconButton({ vm.playPiece(a, b) }) {
-                    Icon(Icons.Rounded.PlayArrow, "Play piece ${i + 1}", tint = Toolz.RedSoft)
+                    Icon(Icons.Rounded.PlayArrow, "Play piece ${i + 1}", tint = Toolz.Tool)
                 }
                 if (vm.splitMode == SplitMode.MARKS && i > 0) IconButton({ vm.removeMark(a) }) {
                     Icon(Icons.Rounded.Close, "Remove the cut at ${clock(a)}", tint = Toolz.TextDim)
@@ -464,7 +463,7 @@ private fun NoisePanel(vm: AppViewModel) {
             vm.chooseNoiseManual(it)
         }
         if (vm.noiseManual) Text(
-            "Drag the red handles over a spot with only noise, like a pause between words.",
+            "Drag the white handles over a spot with only noise, like a pause between words.",
             style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim
         )
         if (!vm.noiseReady) Row(

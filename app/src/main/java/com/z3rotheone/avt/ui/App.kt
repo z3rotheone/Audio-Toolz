@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.z3rotheone.avt.AppViewModel
 import com.z3rotheone.avt.Page
-import com.z3rotheone.avt.Side
 import com.z3rotheone.avt.Tool
 import com.z3rotheone.avt.media.SavedFile
 
@@ -76,14 +75,14 @@ fun App(vm: AppViewModel) {
     when {
         tool == null -> when (vm.page) {
             Page.HOME -> HomeScreen(vm, pickers)
-            Page.AUDIO -> SideTheme(Side.AUDIO) { AudioScreen(vm, pickers) }
+            Page.AUDIO -> ToolTheme { AudioScreen(vm, pickers) }
             Page.SAVED -> SavedScreen(vm, pickers)
         }
-        editor != null -> SideTheme(Side.VIDEO) { VideoScreen(vm, editor, pickers) }
-        pics != null -> SideTheme(Side.PICS) { PicScreen(vm, pics, pickers) }
+        editor != null -> ToolTheme { VideoScreen(vm, editor, pickers) }
+        pics != null -> ToolTheme { PicScreen(vm, pics, pickers) }
         else -> {
             BackHandler(enabled = vm.busy == null) { vm.leaveTool() }
-            SideTheme(Side.AUDIO) {
+            ToolTheme {
                 if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
             }
         }

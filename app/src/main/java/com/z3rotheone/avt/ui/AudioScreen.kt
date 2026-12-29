@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -120,9 +121,9 @@ fun AudioScreen(vm: AppViewModel, pickers: Pickers) = SidePage(vm, Side.AUDIO.la
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                IconTile(t.icon, t.side)
+                Icon(t.icon, null, Modifier.size(34.dp), tint = Toolz.Tool)
                 Text(
-                    t.title, Modifier.padding(top = 12.dp), color = Toolz.RedSoft,
+                    t.title, Modifier.padding(top = 14.dp),
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Text(t.blurb, style = MaterialTheme.typography.bodySmall, color = Toolz.TextDim)
@@ -201,7 +202,7 @@ private fun RecentRow(vm: AppViewModel, f: SavedFile) {
             .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(side.icon, side.label, tint = side.tint.main)
+        Icon(side.icon, side.label, tint = Toolz.Tool)
         Column(
             Modifier
                 .weight(1f)

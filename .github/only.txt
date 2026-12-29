@@ -1,0 +1,1 @@
+com.z3rotheone.avt.ScreensTest#home,com.z3rotheone.avt.ScreensTest#trim,com.z3rotheone.avt.ScreensTest#split,com.z3rotheone.avt.ScreensTest#pitch,com.z3rotheone.avt.ScreensTest#noise,com.z3rotheone.avt.ScreensTest#merge,com.z3rotheone.avt.VideoTest#turnsWords,com.z3rotheone.avt.VideoTest#textStartsEmpty,com.z3rotheone.avt.VideoTest#muteAndAttachAudio,com.z3rotheone.avt.PicTest
