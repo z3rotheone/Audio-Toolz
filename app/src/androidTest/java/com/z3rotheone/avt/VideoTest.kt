@@ -402,6 +402,22 @@ class VideoTest {
         assertEquals(ed.project.seconds, m.sec, 0.12)
     }
 
+    /** A photo's ends snap too, and a photo can be pulled out longer than it was. */
+    @Test
+    fun photoEndsSnap() {
+        open("photo.jpg")
+        Thread.sleep(1200)
+        val s = ed.scale
+        ui { ed.seek(2.0) }
+        tapStrip(-20f)
+        assertTrue(ends)
+        // This end starts out close to the side of the screen, which mustn't make the strip run off.
+        slide(2 * s + 8, -(2 * s - 6)) { shot("158-photo-snap") }
+        assertEquals(2.0, ed.project.clips.single().seconds, 0.001)
+        slide(8f, 100f) { shot("159-photo-longer") }
+        assertEquals(2 + 100 / s, ed.project.clips.single().seconds.toFloat(), 0.06f)
+    }
+
     /** The preview and the saved file both have to be exactly the part inside the crop box. */
     @Test
     fun cropsWhatTheBoxShows() {
