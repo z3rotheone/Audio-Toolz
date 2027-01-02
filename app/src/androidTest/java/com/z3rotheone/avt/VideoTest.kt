@@ -303,15 +303,20 @@ class VideoTest {
         ui { ed.seek(cut - 2) }
         tapStrip(-30f)
         assertTrue(ends)
-        slide(0f, -(2 * s - 6))
-        Log.i("AT", "own end: ${ed.position}, clip ${ed.index}")
-        assertEquals(0, ed.index)
-        assertEquals(cut, ed.position, 0.045)
-        assertTrue(ends)
+        // More than once, as the player used to skip on to the next video only now and then.
+        val lastFrame = sourceFrame(first.uri, cut - 0.03)
+        val offs = List(5) {
+            ui { ed.seek(cut - 2) }
+            slide(0f, -(2 * s - 6))
+            Log.i("AT", "own end: ${ed.position}, clip ${ed.index}")
+            assertEquals(0, ed.index)
+            assertEquals(cut, ed.position, 0.045)
+            assertTrue(ends)
+            difference(lastFrame, previewNow())
+        }
         shot("151-snap-own-end")
-        val off = difference(sourceFrame(first.uri, cut - 0.03), previewNow())
-        Log.i("AT", "last frame differs by $off")
-        assertTrue("its last frame should be showing: $off", off < 14)
+        Log.i("AT", "last frame differs by $offs")
+        assertTrue("its last frame should be showing: $offs", offs.all { it < 14 })
 
         // The right end of the first video, to the line.
         ui { ed.seek(4.0) }
@@ -323,6 +328,9 @@ class VideoTest {
         assertEquals(4.0, ed.project.clips[0].end, 0.001)
         assertEquals(4.0, ed.position, 0.045)
         shot("153-cut-off-between")
+        val kept = difference(sourceFrame(first.uri, 3.93), previewNow())
+        Log.i("AT", "after trimming, the last frame kept differs by $kept")
+        assertTrue("$kept", kept < 14)
         // And from there it can be moved a little.
         slide(8f, 5f)
         assertEquals(4 + 5 / s, ed.project.clips[0].end.toFloat(), 0.06f)

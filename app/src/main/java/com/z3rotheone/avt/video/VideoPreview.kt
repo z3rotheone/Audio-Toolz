@@ -47,6 +47,15 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     private var released = false
     private val main = Handler(Looper.getMainLooper())
 
+    /**
+     * Past the last frame of a clip there is nothing left to show, and the player may jump ahead to
+     * the first frame of the next one. So it is sent to the last frame instead, [ms] into clip
+     * number [clip], and this remembers how many milliseconds further on it was meant to be.
+     */
+    private class Tail(val clip: Int, val ms: Long, val beyond: Long)
+
+    private var tail: Tail? = null
+
     /** What the person asked for, whether or not the first frame is ready yet. */
     val isPlaying: Boolean get() = player.playWhenReady && player.playbackState != Player.STATE_ENDED
 
@@ -92,7 +101,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
             return
         }
         val i = p.indexAt(at)
-        player.setMediaSources(p.clips.map(::source), i, local(i, at))
+        player.setMediaSources(p.clips.map(::source), i, aim(i, at))
         waiting = true
         // A project that opens on a photo may never need the video area, so don't wait for ever.
         if (screen) prepareIfWaiting() else main.postDelayed(::prepareIfWaiting, 1_000)
@@ -130,12 +139,28 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
         get() {
             val i = player.currentMediaItemIndex
             val c = project.clips.getOrNull(i) ?: return 0.0
-            return project.starts[i] + (player.currentPosition / 1000.0 / c.speed).coerceIn(0.0, c.seconds)
+            val at = player.currentPosition
+            val more = tail?.takeIf { !player.playWhenReady && it.clip == i && abs(it.ms - at) <= 1 }?.beyond ?: 0
+            return project.starts[i] + ((at + more) / 1000.0 / c.speed).coerceIn(0.0, c.seconds)
         }
 
     private fun local(i: Int, sec: Double): Long {
         val c = project.clips[i]
         return ((sec - project.starts[i]).coerceIn(0.0, c.seconds) * c.speed * 1000).toLong()
+    }
+
+    /** Where in clip [i] to send the player for [sec], so that there is always one of its frames to show. */
+    private fun aim(i: Int, sec: Double): Long {
+        val c = project.clips[i]
+        val at = local(i, sec)
+        // Halfway between the last frame and the one before, as frames don't always come right on time.
+        val last = ((c.end - c.start - 1.5 / c.fps.coerceIn(8f, 60f)) * 1000).toLong().coerceAtLeast(0)
+        if (c.photo || at <= last) {
+            tail = null
+            return at
+        }
+        tail = Tail(i, last, at - last)
+        return last
     }
 
     fun play() {
@@ -150,7 +175,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
     fun seek(sec: Double) {
         if (project.clips.isEmpty() || peeking != null) return
         val i = project.indexAt(sec)
-        player.seekTo(i, local(i, sec))
+        player.seekTo(i, aim(i, sec))
         if (player.isPlaying) startMusic()
     }
 
@@ -164,6 +189,7 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
         if (c.photo) return
         if (peeking?.id != c.id) {
             peeking = c
+            tail = null
             player.pause()
             player.setMediaItem(MediaItem.fromUri(c.uri))
             player.prepare()
