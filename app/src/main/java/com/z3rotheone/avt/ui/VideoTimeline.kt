@@ -1,9 +1,12 @@
 package com.z3rotheone.avt.ui
 
+import android.os.Build
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
@@ -87,6 +90,7 @@ import com.z3rotheone.avt.AppViewModel
 import com.z3rotheone.avt.dsp.Peaks
 import com.z3rotheone.avt.video.Caption
 import com.z3rotheone.avt.video.Clip
+import com.z3rotheone.avt.video.Magnet
 import com.z3rotheone.avt.video.Project
 import com.z3rotheone.avt.video.Thumbs
 import com.z3rotheone.avt.video.VideoEditor
@@ -146,6 +150,18 @@ private val GAP = 5.dp
 private val ADD = 52.dp
 private val MUTE = 76.dp
 
+/** How close the line has to be to a cut, or a white end to the line, to snap to it. */
+private val SNAP = 10.dp
+
+/** The same for where a quick swipe comes to rest. */
+private val LAND = 32.dp
+
+/** How much of a clip's cut-off part peeks out over its neighbour. Where there is no neighbour it all shows. */
+private val PEEK = 44.dp
+
+/** How dark the cut-off parts are. */
+private const val CUT = 0.66f
+
 /** Captions sorted into rows, so ones that show at the same time don't cover each other. */
 private fun rowsOf(p: Project): List<List<Caption>> {
     val rows = ArrayList<MutableList<Caption>>()
@@ -160,6 +176,8 @@ private fun rowsOf(p: Project): List<List<Caption>> {
  * The video as a strip you slide under a fixed playhead. Swipe to move through it, pinch to
  * zoom in down to single frames. Tap a clip to get white ends you can drag to trim it. They stay
  * away until then, so that swiping can't trim anything by accident. [trimming] keeps them out.
+ * Swiping snaps to the cuts between clips, and the white ends snap to the playhead. What has been
+ * trimmed off stays in sight, darkened, and can be pulled back in.
  */
 @Composable
 fun VideoTimeline(
@@ -176,6 +194,12 @@ fun VideoTimeline(
     var drag by remember(ed) { mutableStateOf<TrimDrag?>(null) }
     // How far the strip is from its usual place, in px, while a trim scrolls it or it settles.
     var shift by remember(ed) { mutableFloatStateOf(0f) }
+    // The same for the playhead, which stays with its moment while a trim scrolls the strip.
+    var lineShift by remember(ed) { mutableFloatStateOf(0f) }
+    var snapped by remember(ed) { mutableStateOf(false) }
+    // The side being dragged, or dragged last, opens up to show everything that was cut off there.
+    var leftSide by remember(ed) { mutableStateOf(false) }
+    val spread = animateFloatAsState(if (drag != null) 1f else 0f, tween(220), label = "cut-off parts")
     val motion = remember(ed) { Motion() }
     // The clip that was tapped, for as long as the playhead stays on it.
     var tapped by remember(ed) { mutableLongStateOf(0L) }
@@ -188,6 +212,13 @@ fun VideoTimeline(
     val p = ed.project
     val rows = remember(p.captions, p.seconds) { rowsOf(p) }
     val rowsNow by rememberUpdatedState(rows)
+    // The start of the video is where the mute button sits, so it makes way for what was cut off there.
+    val leadShown by remember(ed) {
+        derivedStateOf {
+            val first = ed.project.clips.firstOrNull()
+            first != null && first.id == current && (drag?.left == true || (gripsNow && first.before > 0))
+        }
+    }
 
     DisposableEffect(ed) { onDispose { ed.scrub(false) } }
 
@@ -226,6 +257,17 @@ fun VideoTimeline(
                         val rim = 46.dp.toPx()
                         fun place() = Place(size.width / 2f, ed.position, ed.scale * density, shift)
 
+                        /** The cuts between clips. With its white ends out, a clip's own end is its last frame. */
+                        fun cuts(): List<Double> {
+                            val p = ed.project
+                            val own = if (gripsNow) ed.index + 1 else -1
+                            return p.starts.mapIndexedNotNull { n, t -> if (n == 0) null else if (n == own) t - ed.hair else t }
+                        }
+
+                        fun buzz() = haptics.performHapticFeedback(
+                            if (Build.VERSION.SDK_INT >= 34) HapticFeedbackType.SegmentTick else HapticFeedbackType.TextHandleMove
+                        )
+
                         fun goTo(t: Double) {
                             val from = ed.position
                             val to = t.coerceIn(0.0, ed.project.seconds)
@@ -243,6 +285,8 @@ fun VideoTimeline(
                             val stopped = motion.stop()
                             var scrubbing = stopped
                             shift = 0f
+                            lineShift = 0f
+                            snapped = false
                             val was = place()
                             val i = ed.index
                             val c = ed.project.clips.getOrNull(i) ?: return@awaitEachGesture
@@ -265,10 +309,13 @@ fun VideoTimeline(
                             var from = ed.position
                             var last = down.position.x
                             var extra = 0f // how far the strip has scrolled by itself during a trim
+                            var magnet = Magnet(0.0, emptyList(), 0.0)
+                            val reachOut = SNAP.toPx() / was.perSecond.toDouble()
 
                             fun trimAt(x: Float): TrimDrag {
-                                val by = (x - origin + extra) / was.perSecond * c.speed
                                 val left = hold == Hold.LEFT
+                                val edge = ed.project.starts[i] + if (left) 0.0 else c.seconds
+                                val by = (magnet.pull(edge + (x - origin + extra) / was.perSecond) - edge) * c.speed
                                 val (s, n) = when {
                                     // A photo can only get longer or shorter, whichever end you pull.
                                     c.photo -> ed.limits(c, 0.0, if (left) c.end - by else c.end + by)
@@ -280,15 +327,19 @@ fun VideoTimeline(
 
                             fun show(d: TrimDrag) {
                                 drag = d
+                                leftSide = d.left
                                 shift = -extra
+                                lineShift = -extra
+                                snapped = magnet.held != null
+                                if (magnet.caught) buzz()
                                 ed.peekTrim(c, if (d.left) d.start else max(d.start, d.end - 0.04))
                             }
 
                             while (true) {
                                 val trimming = hold == Hold.LEFT || hold == Hold.RIGHT
                                 val push = if (!trimming) 0f
-                                else if (last > size.width - rim) (last - (size.width - rim)) / rim
-                                else if (last < rim) (last - rim) / rim else 0f
+                                else if (last > size.width - rim && last > origin) (last - (size.width - rim)) / rim
+                                else if (last < rim && last < origin) (last - rim) / rim else 0f
                                 // Held against the side of the screen, the strip keeps coming.
                                 val e = if (push != 0f) withTimeoutOrNull(16) { awaitPointerEvent() } else awaitPointerEvent()
                                 if (e == null) {
@@ -328,13 +379,20 @@ fun VideoTimeline(
                                             ed.scrub(true)
                                             scrubbing = true
                                             from = ed.position
+                                            magnet = Magnet(from, cuts(), reachOut)
                                         } else {
+                                            magnet = Magnet(
+                                                ed.project.starts[i] + if (hold == Hold.LEFT) 0.0 else c.seconds,
+                                                listOf(ed.position), reachOut
+                                            )
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                     }
                                     when (hold) {
                                         Hold.SCROLL -> {
-                                            ed.seek(from - (f.position.x - origin) / was.perSecond)
+                                            ed.seek(magnet.pull(from - (f.position.x - origin) / was.perSecond))
+                                            snapped = magnet.held != null
+                                            if (magnet.caught) buzz()
                                             f.consume()
                                         }
                                         Hold.LEFT, Hold.RIGHT -> {
@@ -347,6 +405,7 @@ fun VideoTimeline(
                                 }
 
                                 // Let go.
+                                snapped = false
                                 when (hold) {
                                     Hold.WAIT -> if (!stopped) {
                                         val y = down.position.y
@@ -356,7 +415,13 @@ fun VideoTimeline(
                                         if (y < song) {
                                             val n = ed.project.indexAt(t)
                                             val hit = ed.project.clips.getOrNull(n)?.takeIf { t >= 0 && t <= ed.project.seconds }
+                                            val end = ed.project.clips.last()
                                             when {
+                                                // The darkened part after the end: out with the white ends, to pull it back in.
+                                                t > ed.project.seconds && t < ed.project.seconds + end.after -> {
+                                                    tapped = end.id
+                                                    goTo(ed.project.seconds)
+                                                }
                                                 hit == null -> tapped = 0L
                                                 n != i || trimmingNow -> {
                                                     tapped = hit.id
@@ -375,9 +440,19 @@ fun VideoTimeline(
                                             scrubbing = false // the fling turns it off when it ends
                                             val start = ed.position
                                             val per = was.perSecond
-                                            motion.run(scope, atEnd = { ed.scrub(false) }) {
+                                            val glide = fling.calculateTargetValue(0f, v)
+                                            val rest = Magnet.land(start, start - glide / per, cuts(), LAND.toPx() / per.toDouble())
+                                            // Stretched or shortened a little to come to rest right on a cut.
+                                            val fit = if (rest == null) 1.0 else (start - rest) * per / glide
+                                            motion.run(scope, atEnd = {
+                                                if (rest != null) {
+                                                    ed.seek(rest)
+                                                    buzz()
+                                                }
+                                                ed.scrub(false)
+                                            }) {
                                                 AnimationState(0f, v).animateDecay(fling) {
-                                                    val want = start - value / per
+                                                    val want = start - value * fit / per
                                                     ed.seek(want)
                                                     if (want < 0 || want > ed.project.seconds) cancelAnimation()
                                                 }
@@ -394,12 +469,15 @@ fun VideoTimeline(
                                         if (n >= 0) {
                                             val t = ed.project.starts[n] + if (d.left) 0.0 else ed.project.clips[n].seconds
                                             shift = (edge - place().x(t)).toFloat()
+                                            val off = shift
+                                            val lineOff = lineShift
                                             motion.run(scope) {
-                                                animate(shift, 0f, animationSpec = tween(260, easing = FastOutSlowInEasing)) { v, _ ->
-                                                    shift = v
+                                                animate(1f, 0f, animationSpec = tween(260, easing = FastOutSlowInEasing)) { v, _ ->
+                                                    shift = off * v
+                                                    lineShift = lineOff * v
                                                 }
                                             }
-                                        }
+                                        } else lineShift = 0f
                                     }
                                     Hold.ZOOM -> Unit
                                 }
@@ -409,8 +487,10 @@ fun VideoTimeline(
                             drag?.let {
                                 drag = null
                                 shift = 0f
+                                lineShift = 0f
                                 ed.trim(c.id, c.start, c.end, true)
                             }
+                            snapped = false
                             if (scrubbing) ed.scrub(false)
                         }
                     }
@@ -418,7 +498,7 @@ fun VideoTimeline(
                 if (ed.scale <= 0f) return@Canvas
                 val q = Place(size.width / 2, ed.position, ed.scale * density, shift)
                 ruler(q, p.seconds, ed.scale, measurer)
-                strip(p, ed.index, q, grips, drag, ed.thumbs, measurer)
+                strip(p, ed.index, q, grips, drag, leftSide, spread.value, ed.thumbs, measurer)
                 var y = (RULER + STRIP + GAP).toPx()
                 if (p.song != null) {
                     songLane(p, q, y)
@@ -428,11 +508,11 @@ fun VideoTimeline(
                     wordsLane(r, p.seconds, ed.captionId, q, y, measurer)
                     y += (WORDS + GAP).toPx()
                 }
-                playhead()
+                playhead(lineShift, snapped)
             }
 
             // Sits in front of the first clip and slides away with it.
-            if (p.clips.any { it.sound }) Column(
+            if (!leadShown && p.clips.any { it.sound }) Column(
                 Modifier
                     .offset {
                         val zero = wide / 2f + shift - ed.position * ed.scale * density
@@ -469,10 +549,10 @@ fun VideoTimeline(
                         .padding(start = 12.dp)
                         .size(ADD)
                         .clip(CircleShape)
-                        .background(Toolz.RedFill)
+                        .background(Toolz.MainFill)
                         .clickable(role = Role.Button, onClick = onAdd),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.Add, "Add clip", Modifier.size(30.dp), tint = Color.White) }
+                ) { Icon(Icons.Rounded.Add, "Add clip", Modifier.size(30.dp), tint = Toolz.OnMain) }
             }
         }
         Clocks(ed, grips, drag)
@@ -528,8 +608,39 @@ private fun DrawScope.ruler(q: Place, total: Double, scale: Float, measurer: Tex
     }
 }
 
+/**
+ * Fills [from]..[to] on the strip with pictures of a clip whose first kept moment is at [a]. They
+ * are pinned to times in the source, so they stay where they are while the clip's ends move over
+ * them. No picture shows a moment outside [lo]..[hi].
+ */
+private fun DrawScope.frames(c: Clip, q: Place, a: Double, from: Double, to: Double, lo: Double, hi: Double, thumbs: Thumbs) {
+    val top = RULER.toPx()
+    val tall = STRIP.toPx()
+    val per = q.perSecond / c.speed // px for a second of the source
+    val wide = (tall * (c.width.toFloat() / c.height).coerceIn(0.45f, 2.4f)).toDouble()
+    val zero = a - c.start * per
+    val left = max(from, 0.0)
+    val right = min(to, size.width.toDouble())
+    if (right <= left) return
+    clipRect(left.toFloat(), top, right.toFloat(), top + tall) {
+        var n = floor((left - zero) / wide).toLong()
+        while (true) {
+            val x = zero + n * wide
+            if (x >= right) break
+            thumbs.at(c, ((n + 0.5) * wide / per).coerceIn(lo, max(lo, hi)), wide / per)?.let {
+                drawImage(
+                    it, dstOffset = IntOffset(floor(x).toInt(), top.roundToInt()),
+                    dstSize = IntSize(ceil(wide).toInt() + 1, tall.roundToInt())
+                )
+            }
+            n++
+        }
+    }
+}
+
 private fun DrawScope.strip(
-    p: Project, current: Int, q: Place, grips: Boolean, drag: TrimDrag?, thumbs: Thumbs, measurer: TextMeasurer
+    p: Project, current: Int, q: Place, grips: Boolean, drag: TrimDrag?, leftSide: Boolean, spread: Float,
+    thumbs: Thumbs, measurer: TextMeasurer
 ) {
     val top = RULER.toPx()
     val tall = STRIP.toPx()
@@ -537,32 +648,39 @@ private fun DrawScope.strip(
     val out = 60.dp.toPx() // far enough past the screen that nothing drawn there can be seen
     val round = CornerRadius(7.dp.toPx())
 
+    fun rounded(from: Double, to: Double) = Path().apply {
+        addRoundRect(RoundRect(max(from, -out.toDouble()).toFloat(), top, min(to, (size.width + out).toDouble()).toFloat(), top + tall, round))
+    }
+
+    /** What was cut off a clip, darkened: [before] px of it ahead of the start, [after] px past the end. */
+    fun cutOff(c: Clip, a: Double, b: Double, before: Double, after: Double) {
+        fun part(from: Double, to: Double, lo: Double, hi: Double) {
+            val l = max(from, 0.0).toFloat()
+            val w = min(to, size.width.toDouble()).toFloat() - l
+            if (to - from < 1 || w <= 0) return
+            drawRect(Toolz.PanelHigh, Offset(l, top), Size(w, tall))
+            frames(c, q, a, from, to, lo, hi, thumbs)
+            drawRect(Color.Black.copy(alpha = CUT), Offset(l, top), Size(w, tall))
+        }
+        // Round on the outside only.
+        if (before > 0) clipPath(rounded(a - before, a + round.x)) { part(a - before, a, 0.0, c.start) }
+        if (after > 0) clipPath(rounded(b - round.x, b + after)) { part(b, b + after, c.end, c.length) }
+    }
+
+    // After the last clip there is room for all of it, so it always shows.
+    p.clips.lastOrNull()?.let { c ->
+        val a = q.x(p.starts.last())
+        cutOff(c, a, a + c.seconds * q.perSecond, 0.0, c.after * q.perSecond)
+    }
+
     p.clips.forEachIndexed { i, c ->
         val a = q.x(p.starts[i])
         val b = q.x(p.starts[i] + c.seconds)
         if (b < 0 || a > size.width || b - a < 1) return@forEachIndexed
-        val shape = Path().apply {
-            addRoundRect(
-                RoundRect(max(a, -out.toDouble()).toFloat() + gap, top, min(b, (size.width + out).toDouble()).toFloat() - gap, top + tall, round)
-            )
-        }
+        val shape = rounded(a + gap, b - gap)
         clipPath(shape) {
             drawRect(Toolz.PanelHigh, Offset(0f, top), Size(size.width, tall))
-            val wide = (tall * (c.width.toFloat() / c.height).coerceIn(0.45f, 2.4f)).toDouble()
-            val apart = wide / q.perSecond * c.speed
-            var n = floor(max(0.0, -a) / wide).toInt()
-            while (true) {
-                val x = a + n * wide
-                if (x >= min(b, size.width.toDouble())) break
-                val part = ((x + wide / 2 - a) / (b - a)).coerceIn(0.0, 1.0)
-                thumbs.at(c, c.start + part * (c.end - c.start), apart)?.let {
-                    drawImage(
-                        it, dstOffset = IntOffset(x.roundToInt(), top.roundToInt()),
-                        dstSize = IntSize(ceil(wide).toInt() + 1, tall.roundToInt())
-                    )
-                }
-                n++
-            }
+            frames(c, q, a, a, b, c.start, c.end, thumbs)
             val note = listOfNotNull(
                 if (c.speed != 1f) "${AppViewModel.trimZeros(c.speed)}x" else null,
                 if (!p.mute && c.mute) "Muted" else null
@@ -584,19 +702,37 @@ private fun DrawScope.strip(
     val c = p.clips.getOrNull(current) ?: return
     val a = q.x(p.starts[current])
     val b = q.x(p.starts[current] + c.seconds)
-    var l = a
-    var r = b
-    if (drag != null && drag.clip.id == c.id) {
-        val by = drag.moved * q.perSecond
-        if (drag.left) l += by else r += by
-        fun shade(from: Double, to: Double, color: Color) {
-            if (to > from) drawRect(color, Offset(from.toFloat(), top), Size((to - from).toFloat(), tall))
+    val moving = drag?.takeIf { it.clip.id == c.id }
+    val by = if (moving == null) 0.0 else moving.moved * q.perSecond
+    val l = if (moving?.left == true) a + by else a
+    val r = if (moving?.left == false) b + by else b
+
+    if (grips || moving != null) {
+        // Between two clips only a little of it peeks out over the neighbour, until that end is dragged.
+        fun shown(all: Double, left: Boolean, free: Boolean): Double {
+            val most = min(all * q.perSecond, size.width * 1.5)
+            val rest = if (free) most else min(most, PEEK.toPx().toDouble())
+            return if (left == leftSide) rest + (most - rest) * spread else rest
         }
-        // Dark over what will go, light over what will come back.
-        shade(a, l, Color.Black.copy(alpha = 0.7f))
-        shade(r, b, Color.Black.copy(alpha = 0.7f))
-        shade(l, a, Color.White.copy(alpha = 0.3f))
-        shade(b, r, Color.White.copy(alpha = 0.3f))
+        val end = current == p.clips.lastIndex
+        cutOff(c, a, b, shown(c.before, left = true, free = current == 0), if (end) 0.0 else shown(c.after, left = false, free = false))
+    }
+    if (moving != null) {
+        fun shade(from: Double, to: Double) {
+            if (to > from) drawRect(Color.Black.copy(alpha = CUT), Offset(from.toFloat(), top), Size((to - from).toFloat(), tall))
+        }
+        if (moving.clip.photo) {
+            // A photo has nothing cut off to show, so a longer one is simply more of the same picture.
+            frames(c, q, a, l, a, 0.0, 0.0, thumbs)
+            frames(c, q, a, b, r, 0.0, 0.0, thumbs)
+        } else {
+            // What is coming back lights up again.
+            frames(c, q, a, l, a, moving.start, c.start, thumbs)
+            frames(c, q, a, b, r, c.end, moving.end, thumbs)
+        }
+        // What will go turns dark.
+        shade(a, l)
+        shade(r, b)
     }
     val le = max(l, -out.toDouble()).toFloat()
     val re = min(r, (size.width + out).toDouble()).toFloat()
@@ -627,7 +763,7 @@ private fun DrawScope.tab(x: Float, top: Float, tall: Float, left: Boolean) {
     }
     drawPath(shape, Color.White)
     drawRoundRect(
-        Toolz.ToolDeep, Offset(tx + w / 2 - 1.25.dp.toPx(), top + tall / 2 - 9.dp.toPx()),
+        Toolz.MainDeep, Offset(tx + w / 2 - 1.25.dp.toPx(), top + tall / 2 - 9.dp.toPx()),
         Size(2.5.dp.toPx(), 18.dp.toPx()), CornerRadius(1.25.dp.toPx())
     )
 }
@@ -641,7 +777,7 @@ private fun DrawScope.songLane(p: Project, q: Place, y: Float) {
     if (b <= a || b < 0 || a > size.width) return
     val from = max(a, -20.0).toFloat()
     val to = min(b, size.width + 20.0).toFloat()
-    drawRoundRect(Color(0xFF332C2F), Offset(from, y), Size(to - from, tall), CornerRadius(6.dp.toPx()))
+    drawRoundRect(Toolz.PanelHigh, Offset(from, y), Size(to - from, tall), CornerRadius(6.dp.toPx()))
     if (heard <= 0) return
     // Bars are pinned to times, not to the screen, so they slide along with the strip.
     val step = 4.dp.toPx().toDouble() / q.perSecond
@@ -655,7 +791,7 @@ private fun DrawScope.songLane(p: Project, q: Place, y: Float) {
         var peak = 0f
         for (j in k..min(k + span, s.pcm.peaks.size - 1)) peak = max(peak, s.pcm.peaks.peak[j])
         val h = max(1.dp.toPx(), (peak * s.volume).pow(0.7f) * (tall / 2 - 3.dp.toPx()))
-        if (x > from + 2.dp.toPx()) drawRect(Toolz.Tool, Offset(x, y + tall / 2 - h), Size(2.dp.toPx(), h * 2))
+        if (x > from + 2.dp.toPx()) drawRect(Toolz.Main, Offset(x, y + tall / 2 - h), Size(2.dp.toPx(), h * 2))
         n++
     }
 }
@@ -670,13 +806,13 @@ private fun DrawScope.wordsLane(row: List<Caption>, total: Double, chosen: Long,
         val to = min(b, size.width + 20.0).toFloat()
         val on = c.id == chosen
         drawRoundRect(
-            if (on) Color.White else Toolz.ToolDeep, Offset(from, y), Size(to - from - 1.dp.toPx(), tall),
+            if (on) Color.White else Toolz.MainDeep, Offset(from, y), Size(to - from - 1.dp.toPx(), tall),
             CornerRadius(6.dp.toPx())
         )
         val room = (to - max(from, 0f) - 12.dp.toPx()).toInt()
         if (room > 14.dp.toPx()) {
             val t = measurer.measure(
-                c.text.replace('\n', ' ').take(60), TextStyle(if (on) Toolz.OnTool else Color.White, 11.sp),
+                c.text.replace('\n', ' ').take(60), TextStyle(if (on) Toolz.OnMain else Color.White, 11.sp),
                 overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = room)
             )
             clipRect(from, y, to, y + tall) {
@@ -686,15 +822,20 @@ private fun DrawScope.wordsLane(row: List<Caption>, total: Double, chosen: Long,
     }
 }
 
-private fun DrawScope.playhead() {
-    val x = size.width / 2
-    val top = RULER.toPx() - 5.dp.toPx()
+/** The line in the middle, [off] px from it while the strip scrolls by itself. Fatter while it is [snapped] to something. */
+private fun DrawScope.playhead(off: Float, snapped: Boolean) {
+    val x = size.width / 2 + off
+    val top = RULER.toPx() - 6.dp.toPx()
     val tall = size.height - top - 1.dp.toPx()
+    val wide = if (snapped) 5.dp.toPx() else 3.dp.toPx()
+    val knob = if (snapped) 6.5.dp.toPx() else 5.dp.toPx()
+    // White on white footage only shows by its dark edge.
+    val edge = 1.75.dp.toPx()
+    val dark = Color.Black.copy(alpha = 0.75f)
     drawRoundRect(
-        Color.Black.copy(alpha = 0.45f), Offset(x - 2.75.dp.toPx(), top - 1.dp.toPx()),
-        Size(5.5.dp.toPx(), tall + 2.dp.toPx()), CornerRadius(3.dp.toPx())
+        dark, Offset(x - wide / 2 - edge, top), Size(wide + edge * 2, tall + edge / 2), CornerRadius(wide / 2 + edge)
     )
-    drawRoundRect(
-        Toolz.Playhead, Offset(x - 1.75.dp.toPx(), top), Size(3.5.dp.toPx(), tall), CornerRadius(2.dp.toPx())
-    )
+    drawCircle(dark, knob + edge, Offset(x, top))
+    drawRoundRect(Color.White, Offset(x - wide / 2, top), Size(wide, tall), CornerRadius(wide / 2))
+    drawCircle(Color.White, knob, Offset(x, top))
 }

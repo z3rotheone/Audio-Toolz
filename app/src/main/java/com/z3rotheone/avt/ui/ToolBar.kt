@@ -84,7 +84,7 @@ fun EditorTop(onBack: () -> Unit, onSave: (() -> Unit)?) {
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(Toolz.Panel)
+                .background(Toolz.Block)
                 .clickable(role = Role.Button, onClick = onBack),
             contentAlignment = Alignment.Center
         ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -98,7 +98,7 @@ fun EditorTop(onBack: () -> Unit, onSave: (() -> Unit)?) {
 /** One tool in a [ToolBar]. */
 class ToolItem(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
-/** A row of tools in the colour of this side of the app. Scrolls sideways when they don't all fit. */
+/** A row of tools. Scrolls sideways when they don't all fit. */
 @Composable
 fun ToolBar(items: List<ToolItem>) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     Row(

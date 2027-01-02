@@ -75,20 +75,18 @@ fun App(vm: AppViewModel) {
     when {
         tool == null -> when (vm.page) {
             Page.HOME -> HomeScreen(vm, pickers)
-            Page.AUDIO -> ToolTheme { AudioScreen(vm, pickers) }
+            Page.AUDIO -> AudioScreen(vm, pickers)
             Page.SAVED -> SavedScreen(vm, pickers)
         }
-        editor != null -> ToolTheme { VideoScreen(vm, editor, pickers) }
-        pics != null -> ToolTheme { PicScreen(vm, pics, pickers) }
+        editor != null -> VideoScreen(vm, editor, pickers)
+        pics != null -> PicScreen(vm, pics, pickers)
         else -> {
             BackHandler(enabled = vm.busy == null) { vm.leaveTool() }
-            ToolTheme {
-                if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
-            }
+            if (tool == Tool.MERGE) MergeScreen(vm, pickers) else EditorScreen(vm, tool, pickers)
         }
     }
 
-    vm.result?.let { r -> ToolTheme { ResultSheet(vm, r) } }
+    vm.result?.let { ResultSheet(vm, it) }
 
     vm.busy?.let { b ->
         AlertDialog(

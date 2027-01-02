@@ -13,54 +13,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Black, white and the grays between. The only other colours in the app are in your own files. */
 object Toolz {
-    // Black with a little red in it.
-    val Bg = Color(0xFF0A0708)
-    val Panel = Color(0xFF1B1214)
-    val PanelHigh = Color(0xFF2D1F22)
-    val Line = Color(0xFF4B363A)
+    val Bg = Color(0xFF090909)
+    val Panel = Color(0xFF191919)
+    val PanelHigh = Color(0xFF313131)
+    val Line = Color(0xFF4C4C4C)
 
-    // The app's own red.
-    val Red = Color(0xFFFF5C65)
-    val OnRed = Color(0xFF2A0306)
-    val RedDeep = Color(0xFF5A0E17)
-    val RedSoft = Color(0xFFFFC9CC)
-    val Playhead = Color(0xFFFF3440)
+    /** Groups of controls that sit straight on the backdrop. See-through, so they show up on any part of it. */
+    val Block = Color.White.copy(alpha = 0.09f)
 
-    /** For the buttons that finish a job. White reads well on all of it. */
-    val RedFill = Brush.linearGradient(listOf(Color(0xFFE5262F), Color(0xFF8E0A16)))
-
-    /** Behind every screen: red at the top, running down into black. */
+    /** Behind every screen: gray at the top, running down into black. */
     val Backdrop = Brush.verticalGradient(
-        0f to Color(0xFF7A0C18), 0.24f to Color(0xFF45070F), 0.6f to Color(0xFF15080A), 1f to Color(0xFF070405)
+        0f to Color(0xFF4A4A4C), 0.2f to Color(0xFF272728), 0.55f to Color(0xFF0E0E0E), 1f to Color(0xFF040404)
     )
 
-    // Tools are black and white everywhere.
-    val Tool = Color.White
-    val OnTool = Color(0xFF1A1315)
-    val ToolDeep = Color(0xFF4B4549)
-    val ToolFill = Brush.linearGradient(listOf(Color.White, Color(0xFFC9C1C4)))
+    // What you press and what is picked.
+    val Main = Color.White
+    val OnMain = Color(0xFF141414)
+    val MainDeep = Color(0xFF4A4A4C)
+    val MainFill = Brush.linearGradient(listOf(Color.White, Color(0xFFC6C6C8)))
 
     // Sound waves: what has played, what is still to come, and what has been left out.
     val WaveDone = Color.White
-    val Wave = Color(0xFFA0969A)
-    val WaveIdle = Color(0xFF5E5058)
+    val Wave = Color(0xFF979799)
+    val WaveIdle = Color(0xFF565658)
 
-    val Text = Color(0xFFF8F2F3)
-    val TextDim = Color(0xFFBBABAE)
-    val Good = Color(0xFF63D98C)
+    val Text = Color(0xFFF5F5F5)
+    val TextDim = Color(0xFFB6B6B8)
 }
 
 private val scheme = darkColorScheme(
-    primary = Toolz.Red,
-    onPrimary = Toolz.OnRed,
-    primaryContainer = Toolz.RedDeep,
-    onPrimaryContainer = Toolz.RedSoft,
-    secondary = Toolz.RedSoft,
-    onSecondary = Toolz.OnRed,
-    secondaryContainer = Toolz.RedDeep,
-    onSecondaryContainer = Toolz.RedSoft,
-    tertiary = Toolz.Red,
+    primary = Toolz.Main,
+    onPrimary = Toolz.OnMain,
+    primaryContainer = Toolz.MainDeep,
+    onPrimaryContainer = Toolz.Main,
+    secondary = Toolz.Main,
+    onSecondary = Toolz.OnMain,
+    secondaryContainer = Toolz.MainDeep,
+    onSecondaryContainer = Toolz.Main,
+    tertiary = Toolz.Main,
     background = Toolz.Bg,
     onBackground = Toolz.Text,
     surface = Toolz.Bg,
@@ -74,7 +66,7 @@ private val scheme = darkColorScheme(
     surfaceContainerHighest = Toolz.PanelHigh,
     outline = Toolz.Line,
     outlineVariant = Toolz.Line,
-    // Red means AVT here, so trouble is amber.
+    // Trouble is the one thing that should stand out from all the black and white.
     error = Color(0xFFFFB45C),
     onError = Color(0xFF331B00)
 )
@@ -87,16 +79,6 @@ private val type = Typography().run {
         labelLarge = labelLarge.copy(fontWeight = FontWeight.SemiBold)
     )
 }
-
-private val tools = scheme.copy(
-    primary = Toolz.Tool, onPrimary = Toolz.OnTool, primaryContainer = Toolz.ToolDeep, onPrimaryContainer = Toolz.Tool,
-    secondary = Toolz.Tool, onSecondary = Toolz.OnTool, secondaryContainer = Toolz.ToolDeep,
-    onSecondaryContainer = Toolz.Tool, tertiary = Toolz.Tool
-)
-
-/** For everything that edits: black and white. Red is left for the app itself and for finishing a job. */
-@Composable
-fun ToolTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = tools, content = content)
 
 /** Digits that all take the same width, so running times don't jiggle. */
 val Digits = TextStyle(fontFeatureSettings = "tnum")

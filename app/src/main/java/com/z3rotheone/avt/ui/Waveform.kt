@@ -106,7 +106,7 @@ fun Waveform(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
+            .background(Toolz.Block)
     ) {
         Canvas(
             Modifier
@@ -287,15 +287,16 @@ private fun DrawScope.marks(
             Toolz.TextDim, Offset(cx, 0f), Offset(cx, size.height), 2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
         )
-        if (movable) drawCircle(Toolz.Tool, 8.dp.toPx(), Offset(cx, 10.dp.toPx()))
+        if (movable) drawCircle(Toolz.Main, 8.dp.toPx(), Offset(cx, 10.dp.toPx()))
     }
     if (visible(at)) {
         val px = x(at)
         val stem = Size(2.5.dp.toPx(), size.height - 5.dp.toPx())
-        // A thin dark edge keeps the red clear of the white bars around it.
-        drawRect(Color.Black.copy(alpha = 0.45f), Offset(px - 2.25.dp.toPx(), 0f), Size(4.5.dp.toPx(), stem.height))
-        drawRect(Toolz.Playhead, Offset(px - stem.width / 2, 0f), stem)
-        drawCircle(Toolz.Playhead, 5.dp.toPx(), Offset(px, size.height - 5.dp.toPx()))
+        // A dark edge keeps it clear of the white bars around it.
+        drawRect(Color.Black.copy(alpha = 0.75f), Offset(px - 3.25.dp.toPx(), 0f), Size(6.5.dp.toPx(), stem.height))
+        drawCircle(Color.Black.copy(alpha = 0.75f), 8.dp.toPx(), Offset(px, size.height - 6.5.dp.toPx()))
+        drawRect(Toolz.Main, Offset(px - stem.width / 2, 0f), stem)
+        drawCircle(Toolz.Main, 6.dp.toPx(), Offset(px, size.height - 6.5.dp.toPx()))
     }
 }
 
@@ -304,13 +305,13 @@ private fun DrawScope.handle(x: Float, left: Boolean) {
     val tabW = 16.dp.toPx()
     val tabH = 44.dp.toPx()
     val r = CornerRadius(7.dp.toPx(), 7.dp.toPx())
-    drawRect(Toolz.Tool, Offset(x - bar / 2, 0f), Size(bar, size.height))
+    drawRect(Toolz.Main, Offset(x - bar / 2, 0f), Size(bar, size.height))
     val tx = if (left) x - tabW + bar / 2 else x - bar / 2
-    drawRoundRect(Toolz.Tool, Offset(tx, (size.height - tabH) / 2), Size(tabW, tabH), r)
+    drawRoundRect(Toolz.Main, Offset(tx, (size.height - tabH) / 2), Size(tabW, tabH), r)
     val gx = tx + tabW / 2
     for (d in intArrayOf(-1, 1)) {
         drawRect(
-            Toolz.OnTool,
+            Toolz.OnMain,
             Offset(gx + d * 2.5.dp.toPx() - 0.75.dp.toPx(), size.height / 2 - 8.dp.toPx()),
             Size(1.5.dp.toPx(), 16.dp.toPx())
         )

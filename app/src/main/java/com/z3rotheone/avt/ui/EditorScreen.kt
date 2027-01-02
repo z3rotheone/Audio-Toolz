@@ -208,21 +208,21 @@ fun Transport(vm: AppViewModel, compare: Boolean) {
             Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Toolz.ToolFill)
+                .background(Toolz.MainFill)
                 .clickable(role = Role.Button, onClick = vm::togglePlay),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 if (vm.playing) "Pause" else "Play",
-                Modifier.size(36.dp), tint = Toolz.OnTool
+                Modifier.size(36.dp), tint = Toolz.OnMain
             )
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             if (compare) Row(
                 Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Toolz.Panel)
+                    .background(Toolz.Block)
             ) {
                 Half("Before", vm.hearOriginal) { vm.compare(true) }
                 Half("After", !vm.hearOriginal) { vm.compare(false) }
@@ -236,7 +236,7 @@ private fun Half(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (on) MaterialTheme.colorScheme.primary else Toolz.Panel)
+            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 14.dp)
     ) {
@@ -259,7 +259,7 @@ private fun TrimPanel(vm: AppViewModel) {
             Text("New length", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(
                 clock(vm.trimmedSeconds),
-                style = MaterialTheme.typography.titleSmall.merge(Digits), color = Toolz.Tool
+                style = MaterialTheme.typography.titleSmall.merge(Digits), color = Toolz.Main
             )
         }
     }
@@ -325,7 +325,7 @@ private fun SplitPanel(vm: AppViewModel) {
         when (vm.splitMode) {
             SplitMode.MARKS -> {
                 Text(
-                    "Move the red line to where you want a cut, then add it. Drag a cut to move it.",
+                    "Move the line to where you want a cut, then add it. Drag a cut to move it.",
                     style = MaterialTheme.typography.bodyMedium, color = Toolz.TextDim
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,7 +377,7 @@ private fun SplitPanel(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodyLarge.merge(Digits)
                 )
                 IconButton({ vm.playPiece(a, b) }) {
-                    Icon(Icons.Rounded.PlayArrow, "Play piece ${i + 1}", tint = Toolz.Tool)
+                    Icon(Icons.Rounded.PlayArrow, "Play piece ${i + 1}", tint = Toolz.Main)
                 }
                 if (vm.splitMode == SplitMode.MARKS && i > 0) IconButton({ vm.removeMark(a) }) {
                     Icon(Icons.Rounded.Close, "Remove the cut at ${clock(a)}", tint = Toolz.TextDim)

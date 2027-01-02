@@ -4,7 +4,7 @@
 
 **Audio Video Toolz**
 
-A simple Android app for everyday audio, video and photo jobs, in red and black. The home screen has
+A simple Android app for everyday audio, video and photo jobs, in black and white. The home screen has
 three buttons: **Audio**, **Video** and **Pics**.
 
 ## Audio
@@ -26,9 +26,10 @@ Every tool plays a live preview before you save. Files save as MP3, M4A, WAV or 
 
 The picture is on top, the tools are in a row under it, and the timeline runs along the bottom.
 **Swipe** the timeline to move through the video and **pinch** it to zoom in, down to single frames,
-for exact cuts. Every tool works on the clip under the red line.
+for exact cuts. It snaps to the cuts between clips. Every tool works on the clip under the line in the
+middle, and what you trim off stays in sight, darkened, so you can pull it back in.
 
-- **Split** and **Trim:** cut at the red line, or drag the white ends of a clip
+- **Split** and **Trim:** cut at the line, or drag the white ends of a clip, which snap to it
 - **Crop:** drag the corners, or pick 1:1, 4:5, 9:16, 16:9, 3:4 or 4:3
 - **Text:** type straight onto the picture, then set the size, angle, color, font and timing
 - **Music** and **Volume:** add a song or voiceover, mute the video or just one clip

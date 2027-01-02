@@ -115,13 +115,13 @@ fun AudioScreen(vm: AppViewModel, pickers: Pickers) = SidePage(vm, Side.AUDIO.la
             Column(
                 Modifier
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Toolz.Panel)
+                    .background(Toolz.Block)
                     .clickable { if (vm.open(t) == null) pickers.pickFor(t) }
                     .heightIn(min = 138.dp)
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                Icon(t.icon, null, Modifier.size(34.dp), tint = Toolz.Tool)
+                Icon(t.icon, null, Modifier.size(34.dp), tint = Toolz.Main)
                 Text(
                     t.title, Modifier.padding(top = 14.dp),
                     style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -162,7 +162,7 @@ private fun FolderCard(vm: AppViewModel, pickers: Pickers) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
+            .background(Toolz.Block)
             .clickable(onClickLabel = "Change save folder") { pickers.pickFolder() }
             .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -197,12 +197,12 @@ private fun RecentRow(vm: AppViewModel, f: SavedFile) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Toolz.Panel)
+            .background(Toolz.Block)
             .clickable(onClickLabel = open) { playOutside(context, vm, f) }
             .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(side.icon, side.label, tint = Toolz.Tool)
+        Icon(side.icon, side.label, tint = Toolz.Main)
         Column(
             Modifier
                 .weight(1f)

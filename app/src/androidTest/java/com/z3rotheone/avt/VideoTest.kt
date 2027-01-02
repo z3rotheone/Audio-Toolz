@@ -219,6 +219,189 @@ class VideoTest {
         assertPicture("at the very end")
     }
 
+    /**
+     * Drags on the strip, starting [from] dp right of the line and going [by] dp, not counting the
+     * first bit that only tells a drag from a tap. Rests before letting go, so nothing flings.
+     */
+    private fun slide(from: Float, by: Float, holding: () -> Unit = {}) {
+        line.performTouchInput {
+            down(Offset(centerX + from.dp.toPx(), 50.dp.toPx()))
+            moveBy(Offset((if (by < 0) -30 else 30).dp.toPx(), 0f), 40)
+            repeat(10) { moveBy(Offset((by / 10).dp.toPx(), 0f), 40) }
+            repeat(4) { moveBy(Offset(0f, 0.5f), 60) }
+        }
+        rule.waitForIdle()
+        holding()
+        line.performTouchInput { up() }
+        rule.waitForIdle()
+    }
+
+    private fun tapStrip(at: Float) {
+        line.performTouchInput { click(Offset(centerX + at.dp.toPx(), 50.dp.toPx())) }
+        rule.waitForIdle()
+    }
+
+    /** How bright the strip is between two places, in dp from the line. */
+    private fun bright(from: Float, to: Float): Double {
+        rule.waitForIdle()
+        Thread.sleep(900)
+        val b = inst.uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        val r = line.fetchSemanticsNode().boundsInWindow
+        val d = context.resources.displayMetrics.density
+        var sum = 0L
+        var n = 0
+        for (x in (r.center.x + from * d).toInt() until (r.center.x + to * d).toInt() step 3)
+            for (y in (r.top + 32 * d).toInt() until (r.top + 68 * d).toInt() step 3) {
+                val p = b.getPixel(x, y)
+                sum += (p shr 16 and 255) + (p shr 8 and 255) + (p and 255)
+                n++
+            }
+        return sum / 3.0 / n
+    }
+
+    private fun previewNow(): Bitmap {
+        Thread.sleep(1000)
+        val r = rule.onNodeWithContentDescription("Video preview").fetchSemanticsNode().boundsInWindow
+        return Bitmap.createBitmap(
+            inst.uiAutomation.takeScreenshot(), r.left.toInt() + 2, r.top.toInt() + 2, r.width.toInt() - 4, r.height.toInt() - 4
+        )
+    }
+
+    private fun sourceFrame(uri: Uri, sec: Double): Bitmap = MediaMetadataRetriever().run {
+        setDataSource(context, uri)
+        getFrameAtTime((sec * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!.also { release() }
+    }
+
+    private val ends get() = rule.onAllNodesWithText("Drag the white ends").fetchSemanticsNodes().isNotEmpty()
+
+    /** Stopping a little short of a cut lands on it, and a white end let go near the line lands on that. */
+    @Test
+    fun snapsToCutsAndToTheLine() {
+        open("clip.mp4", "sync.mp4")
+        Thread.sleep(1500)
+        val s = ed.scale
+        val (first, second) = ed.project.clips
+        assertEquals(6.0, first.seconds, 0.02)
+        val cut = first.seconds
+
+        ui { ed.seek(cut - 2) }
+        slide(0f, -(2 * s - 6)) { shot("150-snap-cut") }
+        Log.i("AT", "at $s dp a second, stopped 6 dp short of $cut: ${ed.position}")
+        assertEquals(cut, ed.position, 0.002)
+        assertEquals(1, ed.index)
+        assertTrue("the next video should be showing", difference(sourceFrame(second.uri, 0.0), previewNow()) < 14)
+        // From there a small move isn't held back.
+        slide(0f, 5f)
+        Log.i("AT", "5 dp back from the cut: ${ed.position}")
+        assertEquals(cut - 5 / s, ed.position, 0.03)
+        // Well short of it nothing pulls.
+        ui { ed.seek(cut - 2) }
+        slide(0f, -(2 * s - 16))
+        assertEquals(cut - 16 / s, ed.position, 0.03)
+
+        // With a clip's white ends out, its own end is its last frame, so the ends stay where they are.
+        ui { ed.seek(cut - 2) }
+        tapStrip(-30f)
+        assertTrue(ends)
+        slide(0f, -(2 * s - 6))
+        Log.i("AT", "own end: ${ed.position}, clip ${ed.index}")
+        assertEquals(0, ed.index)
+        assertEquals(cut, ed.position, 0.045)
+        assertTrue(ends)
+        shot("151-snap-own-end")
+        val off = difference(sourceFrame(first.uri, cut - 0.03), previewNow())
+        Log.i("AT", "last frame differs by $off")
+        assertTrue("its last frame should be showing: $off", off < 14)
+
+        // The right end of the first video, to the line.
+        ui { ed.seek(4.0) }
+        slide(2 * s + 8, -(2 * s - 6)) {
+            assertTrue(ed.trimming)
+            shot("152-snap-end-to-line")
+        }
+        Log.i("AT", "right end let go 6 dp from the line: ${ed.project.clips[0].end}")
+        assertEquals(4.0, ed.project.clips[0].end, 0.001)
+        assertEquals(4.0, ed.position, 0.045)
+        shot("153-cut-off-between")
+        // And from there it can be moved a little.
+        slide(8f, 5f)
+        assertEquals(4 + 5 / s, ed.project.clips[0].end.toFloat(), 0.06f)
+        ui { ed.undo(); ed.undo() }
+        assertEquals(cut, ed.project.clips[0].seconds, 0.001)
+
+        // The left end of the second one.
+        ui { ed.seek(cut + 1.5) }
+        tapStrip(20f)
+        assertTrue(ends)
+        slide(-1.5f * s - 8, 1.5f * s - 6)
+        Log.i("AT", "left end let go 6 dp from the line: ${ed.project.clips[1].start}")
+        assertEquals(1.5, ed.project.clips[1].start, 0.001)
+        assertEquals(cut, ed.position, 0.002)
+        ui { ed.undo() }
+
+        // Quick swipes that would stop close to the cut stop on it.
+        tapStrip(0f)
+        val landed = listOf(60, 75, 90, 110, 130, 160, 200, 240).map { ms ->
+            ui { ed.seek(1.0) }
+            line.performTouchInput { swipeLeft(centerX + 60.dp.toPx(), centerX - 20.dp.toPx(), ms.toLong()) }
+            rule.waitForIdle()
+            ed.position
+        }
+        Log.i("AT", "swipes from 1.0 landed at $landed")
+        assertTrue("$landed", landed.any { abs(it - cut) < 0.002 })
+        assertTrue("none should stop just beside it: $landed", landed.none { abs(it - cut) in 0.01..(20.0 / s) })
+    }
+
+    /** Trimming darkens the part that goes and leaves it where it was, ready to be pulled back in. */
+    @Test
+    fun cutOffPartsStayInSight() {
+        open("clip.mp4")
+        ui { ed.seek(3.0) }
+        Thread.sleep(2500)
+        val s = ed.scale
+        val before = bright(22f, 120f)
+        tool("Trim")
+        rule.onNodeWithText("Cut after").performClick()
+        rule.waitForIdle()
+        assertEquals(3.0, ed.project.seconds, 0.02)
+        shot("154-cut-off-end")
+        val dark = bright(22f, 120f)
+        Log.i("AT", "strip right of the line: $before before, $dark after cutting it off")
+        assertEquals("darkened, but there", 0.34, dark / before, 0.07)
+        // Pull some of it back.
+        slide(9f, 60f) {
+            shot("155-pulling-back")
+            val back = bright(22f, 50f)
+            val rest = bright(85f, 120f)
+            Log.i("AT", "while pulling back: $back inside, $rest outside")
+            assertTrue("$back", back > before * 0.8)
+            assertTrue("$rest", rest < before * 0.5)
+        }
+        assertEquals(3 + 60 / s, ed.project.seconds.toFloat(), 0.06f)
+        // Tapping the dark part brings the white ends out.
+        rule.onNodeWithContentDescription("Done").performClick()
+        ui { ed.seek(ed.project.seconds) }
+        assertTrue(!ends)
+        tapStrip(70f)
+        assertTrue(ends)
+        assertEquals(ed.project.seconds, ed.position, 0.05)
+
+        // The start: the mute button makes way for what was cut off, and comes back.
+        ui { ed.seek(1.0) }
+        rule.onNodeWithText("Mute clip audio").assertExists()
+        slide(-s - 8, s - 6)
+        assertEquals(1.0, ed.project.clips.single().start, 0.001)
+        shot("156-cut-off-start")
+        rule.onNodeWithText("Mute clip audio").assertDoesNotExist()
+        assertTrue("the cut-off start should show", bright(-60f, -22f) in before * 0.2..before * 0.5)
+        tapStrip(30f)
+        assertTrue(!ends)
+        rule.onNodeWithText("Mute clip audio").assertExists()
+        shot("157-mute-back")
+        val (_, m) = save("cut off both ends")
+        assertEquals(ed.project.seconds, m.sec, 0.12)
+    }
+
     /** The preview and the saved file both have to be exactly the part inside the crop box. */
     @Test
     fun cropsWhatTheBoxShows() {

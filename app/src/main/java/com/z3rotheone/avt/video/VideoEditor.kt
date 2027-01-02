@@ -84,6 +84,12 @@ class VideoEditor(private val vm: AppViewModel) : TextHost {
         scale = (scale * by).coerceIn(Zoom.least(project.seconds, screen), Zoom.MOST)
     }
 
+    /**
+     * How far from the very end of a clip to stop so that its last frame shows, not the next clip's
+     * first. Zoomed in it is less, so that it never looks like a gap.
+     */
+    val hair: Double get() = if (scale > 0) min(0.04, 1.5 / scale) else 0.04
+
     // ---- Changing things, with undo ----
 
     val canUndo: Boolean get() = history.canUndo
@@ -285,7 +291,7 @@ class VideoEditor(private val vm: AppViewModel) : TextHost {
         val c = project.clips.getOrNull(i) ?: return
         val (a, b) = limits(c, start, end)
         val length = (b - a) / c.speed
-        val at = project.starts[i] + if (startMoved) 0.0 else max(0.0, length - 0.04)
+        val at = project.starts[i] + if (startMoved) 0.0 else max(0.0, length - hair)
         if (a == c.start && b == c.end) {
             // Nothing changed, but the preview was showing the uncut source.
             position = at.coerceIn(0.0, project.seconds)

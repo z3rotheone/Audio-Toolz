@@ -115,7 +115,7 @@ fun ResultSheet(vm: AppViewModel, r: SaveResult) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.CheckCircle, null, tint = Toolz.Good)
+                Icon(Icons.Rounded.CheckCircle, null, tint = Toolz.Main)
                 Text(
                     if (one != null) "Saved" else "Saved ${r.files.size} files",
                     style = MaterialTheme.typography.titleLarge

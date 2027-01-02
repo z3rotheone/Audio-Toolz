@@ -61,14 +61,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/** Rounded dark gray block that groups one set of controls. */
+/** Rounded gray block that groups one set of controls. */
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Toolz.Panel)
+            .background(Toolz.Block)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
@@ -137,7 +137,7 @@ fun <T> ChoiceStrip(options: List<T>, selected: T?, label: (T) -> String, modifi
     }
 }
 
-/** The one button on a screen that finishes the job. Always red, whichever side it is on. */
+/** The one button on a screen that finishes the job. */
 @Composable
 fun MainButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
@@ -149,10 +149,10 @@ fun MainButton(
         modifier
             .heightIn(min = tall)
             .clip(shape)
-            .then(if (enabled) Modifier.background(Toolz.RedFill) else Modifier.background(Toolz.PanelHigh)),
+            .then(if (enabled) Modifier.background(Toolz.MainFill) else Modifier.background(Toolz.PanelHigh)),
         enabled = enabled, shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent, contentColor = Color.White,
+            containerColor = Color.Transparent, contentColor = Toolz.OnMain,
             disabledContainerColor = Color.Transparent, disabledContentColor = Toolz.TextDim
         )
     ) { Text(text, style = style) }
@@ -336,9 +336,9 @@ fun IconTile(icon: ImageVector, size: Dp) {
         Modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.31f))
-            .background(Toolz.ToolFill),
+            .background(Toolz.MainFill),
         contentAlignment = Alignment.Center
-    ) { Icon(icon, null, Modifier.size(size * 0.56f), tint = Toolz.OnTool) }
+    ) { Icon(icon, null, Modifier.size(size * 0.56f), tint = Toolz.OnMain) }
 }
 
 @Composable

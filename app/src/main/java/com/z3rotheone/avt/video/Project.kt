@@ -39,6 +39,10 @@ data class Clip(
     /** Time it takes up in the finished video. */
     val seconds: Double get() = (end - start) / speed
 
+    /** How much was cut off ahead of the start and after the end, in the same time. A photo has nothing to cut. */
+    val before: Double get() = if (photo) 0.0 else start / speed
+    val after: Double get() = if (photo) 0.0 else (length - end).coerceAtLeast(0.0) / speed
+
     /** Size of the part that is kept. */
     val keptWidth: Float get() = width * crop.width
     val keptHeight: Float get() = height * crop.height

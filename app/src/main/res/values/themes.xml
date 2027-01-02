@@ -1,9 +1,9 @@
 <resources>
-    <color name="bg">#0A0708</color>
+    <color name="bg">#090909</color>
     <style name="Theme.AVT" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorBackground">@color/bg</item>
-        <item name="android:colorAccent">#E5262F</item>
+        <item name="android:colorAccent">#FFFFFF</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
