@@ -61,6 +61,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.regex.Pattern
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Edits real videos, saves them, and measures what came out. */
@@ -267,6 +268,17 @@ class VideoTest {
         )
     }
 
+    /** How far the preview is from [want] once it has settled. Decoding is slow on the test machine, so it gets a while. */
+    private fun settles(want: Bitmap): Double {
+        var off = 999.0
+        for (i in 1..5) {
+            off = difference(want, previewNow())
+            // Right once isn't enough, it has to stay right.
+            if (off < 14) return max(off, difference(want, previewNow()))
+        }
+        return off
+    }
+
     private fun sourceFrame(uri: Uri, sec: Double): Bitmap = MediaMetadataRetriever().run {
         setDataSource(context, uri)
         getFrameAtTime((sec * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)!!.also { release() }
@@ -289,7 +301,7 @@ class VideoTest {
         Log.i("AT", "at $s dp a second, stopped 6 dp short of $cut: ${ed.position}")
         assertEquals(cut, ed.position, 0.002)
         assertEquals(1, ed.index)
-        assertTrue("the next video should be showing", difference(sourceFrame(second.uri, 0.0), previewNow()) < 14)
+        assertTrue("the next video should be showing", settles(sourceFrame(second.uri, 0.0)) < 14)
         // From there a small move isn't held back.
         slide(0f, 5f)
         Log.i("AT", "5 dp back from the cut: ${ed.position}")
@@ -312,7 +324,7 @@ class VideoTest {
             assertEquals(0, ed.index)
             assertEquals(cut, ed.position, 0.045)
             assertTrue(ends)
-            difference(lastFrame, previewNow())
+            settles(lastFrame)
         }
         shot("151-snap-own-end")
         Log.i("AT", "last frame differs by $offs")
@@ -328,7 +340,7 @@ class VideoTest {
         assertEquals(4.0, ed.project.clips[0].end, 0.001)
         assertEquals(4.0, ed.position, 0.045)
         shot("153-cut-off-between")
-        val kept = difference(sourceFrame(first.uri, 3.93), previewNow())
+        val kept = settles(sourceFrame(first.uri, 3.93))
         Log.i("AT", "after trimming, the last frame kept differs by $kept")
         assertTrue("$kept", kept < 14)
         // And from there it can be moved a little.

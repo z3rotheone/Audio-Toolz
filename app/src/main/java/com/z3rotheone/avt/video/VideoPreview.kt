@@ -1,4 +1,4 @@
-@file:OptIn(UnstableApi::class)
+@file:OptIn(UnstableApi::class, ExperimentalApi::class)
 
 package com.z3rotheone.avt.video
 
@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -32,6 +33,9 @@ class VideoPreview(context: Context, private val onChange: () -> Unit, private v
             /* handleAudioFocus= */ true
         )
         .setHandleAudioBecomingNoisy(true)
+        // Without this a paused player only looks up once a second when it is near the end of a clip,
+        // and the picture there shows up to two seconds late.
+        .experimentalSetDynamicSchedulingEnabled(true)
         .build()
     private val sources = DefaultMediaSourceFactory(context)
     private val music = PreviewPlayer(context, ownFocus = false) {}
