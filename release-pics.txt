@@ -1,0 +1,2 @@
+total 24
+-rwxrwx--- 1 u0_a204 media_rw 19702 2027-01-02 03:36 photo (edited).jpg

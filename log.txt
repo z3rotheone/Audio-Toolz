@@ -1,0 +1,129 @@
+--------- beginning of main
+01-02 03:23:20.118  2659  2977 I AT      : SHADOW turned: screen and file differ by 0.6490071614583334
+01-02 03:23:21.907  2659  2977 I AT      : BOX turned: screen and file differ by 0.7005208333333334
+01-02 03:23:23.761  2659  2977 I AT      : PLAIN turned: screen and file differ by 0.3687337239583333
+01-02 03:23:26.664  2659  2977 I AT      : photo 600x900, on screen from 600x900
+01-02 03:23:30.228  2659  2977 I AT      : crop Crop(left=0.0, top=0.045700863, right=1.0, bottom=0.54570085)
+01-02 03:23:36.650  2659  2977 I AT      : saved photo (edited).jpg 450x600 12129 bytes in Pictures/AVT, off by 0.416015625 on screen, 0.5950520833333334 in the file
+01-02 03:23:46.033  2659  2977 I AT      : 48 MP: opened in 470 ms
+01-02 03:23:48.071  2659  2977 I AT      : 48 MP: saved 6000 x 7000, 340646 bytes in 1939 ms
+01-02 03:23:50.529  2659  2977 I AT      : 48 MP saved small: 926x1080, 27550 bytes
+01-02 03:23:55.168  2659  2977 I AT      : not a picture: That picture couldn't be opened. It may be damaged, moved or deleted.
+01-02 03:24:10.496  2659  2977 I AT      : words at 0.5, 0.13999999
+01-02 03:24:13.459  2659  2977 I AT      : green in the file 988, elsewhere 0, on screen 3283
+01-02 03:24:24.418  2659  2977 I AT      : saved clip.mp3 really=6.013968253968254 listed=6.013968253968254 bytes=243460
+01-02 03:24:26.736  2659  2977 I AT      : saved clip.m4a really=6.013968253968254 listed=6.013968253968254 bytes=76027
+01-02 03:24:31.346  2659  2977 I AT      : after 1.5 s playing=true position=1.1338095238095238
+01-02 03:24:34.293  2659  2977 I AT      : saved clip (reverb).mp3 really=7.628208616780046 listed=7.628208616780046 bytes=308244
+01-02 03:24:47.504  2659  2977 I AT      : saved low (trimmed).mp3 really=3.0 listed=3.0 bytes=122252
+01-02 03:24:47.515  2659  2977 I AT      : folder now holds: low (trimmed).mp3
+01-02 03:24:50.013  2659  2977 I AT      : saved low (trimmed).mp3 really=3.0 listed=3.0 bytes=122252
+01-02 03:24:52.980  2659  2977 I AT      : found Update(version=5, name=1.0.5, url=https://github.com/z3rotheone/Audio-Toolz/releases/download/v1.0.5/AVT.apk)
+01-02 03:24:56.298  2659  2977 I AT      : downloaded com.z3rotheone.avt 1.0.5
+01-02 03:25:15.096  2659  2977 I AT      : after 1.5 s playing=true position=7.2883900226757365
+01-02 03:25:20.498  2659  2977 I AT      : saved song (trimmed).mp3 really=9.719410430839002 listed=9.719410430839002 bytes=391835
+01-02 03:25:24.774  2659  2977 I AT      : saved song (trimmed) (1).mp3 really=10.270589569160999 listed=10.270589569160999 bytes=413778
+01-02 03:25:35.029  2659  2977 I AT      : after 1.5 s playing=true position=1.486077097505669
+01-02 03:25:38.415  2659  2977 I AT      : saved song (merged).mp3 really=26.013968253968255 listed=26.013968253968255 bytes=1042807
+01-02 03:25:44.362  2659  2977 I AT      : after 1.5 s playing=true position=1.4008390022675736
+01-02 03:25:49.447  2659  2977 I AT      : saved voice (cleaned).mp3 really=10.7740589569161 listed=10.7740589569161 bytes=433631
+01-02 03:25:56.996  2659  2977 I AT      : after 1.5 s playing=true position=1.4595691609977324
+01-02 03:26:00.490  2659  2977 I AT      : saved song (pitch +3).mp3 really=20.00002267573696 listed=20.00002267573696 bytes=802480
+01-02 03:26:07.412  2659  2977 I AT      : after 1.5 s playing=true position=1.933673469387755
+01-02 03:26:10.503  2659  2977 I AT      : saved song (1.25x).mp3 really=16.0 listed=16.0 bytes=642611
+01-02 03:26:17.435  2659  2977 I AT      : saved gaps 01.mp3 really=3.0 listed=3.0 bytes=122252
+01-02 03:26:17.522  2659  2977 I AT      : saved gaps 02.mp3 really=3.0 listed=3.0 bytes=122252
+01-02 03:26:17.608  2659  2977 I AT      : saved gaps 03.mp3 really=3.0 listed=3.0 bytes=122252
+01-02 03:26:42.944  2659  2977 I AT      : 5 min: open and learn 6901 ms
+01-02 03:26:46.121  2659  2977 I AT      : left in cache after cancel: [1.pcm]
+01-02 03:27:03.895  2659  2977 I AT      : 5 min: noise reduction and MP3 17773 ms
+01-02 03:27:07.259  2659  2977 I AT      : saved low (trimmed).mp3 really=3.0 listed=3.0 bytes=122252
+01-02 03:27:08.456  2659  2977 I AT      : texting app: com.google.android.apps.messaging
+01-02 03:27:18.849  2659  2977 I AT      : flung to 24.0 of 24.0
+01-02 03:27:19.305  2659  2977 I AT      : and back to 0.0
+01-02 03:27:20.633  2659  2977 I AT      : at 2.6 s, clip 1: 80 of 81 spots lit
+01-02 03:27:22.294  2659  2977 I AT      : at 9.5 s, clip 2: 81 of 81 spots lit
+01-02 03:27:23.328  2659  2977 I AT      : at 13.0 s, clip 3: 81 of 81 spots lit
+01-02 03:27:24.528  2659  2977 I AT      : at 18.0 s, clip 4: 81 of 81 spots lit
+01-02 03:27:27.980  2659  2977 I AT      : played over a cut to 9.407, clip 2
+01-02 03:27:42.074  2659  2977 I AT      : phone video asked VideoSpec(shortSide=360, width=360, height=414, fps=30, videoBps=452753, audioBps=192000, ceilingBps=452753)
+01-02 03:27:42.074  2659  2977 I AT      : phone video got 414x360 turn=270 8.009s 240 frames 29.97fps sound=true 654556 bytes in 8682 ms, listed 654556 bytes, note 360p  ·  30 FPS
+01-02 03:27:42.960  2659  2977 I AT      : phone video: 234x269, saved (360, 414), off by 1.537037037037037 on screen and 2.9346064814814814 in the file (of 255)
+01-02 03:27:54.043  2659  2977 I AT      : phone video turned asked VideoSpec(shortSide=360, width=414, height=360, fps=30, videoBps=452753, audioBps=192000, ceilingBps=452753)
+01-02 03:27:54.044  2659  2977 I AT      : phone video turned got 414x360 turn=0 8.009s 240 frames 29.97fps sound=true 654556 bytes in 8177 ms, listed 654556 bytes, note 360p  ·  30 FPS
+01-02 03:27:54.583  2659  2977 I AT      : phone video turned: 269x234, saved (414, 360), off by 1.1909722222222223 on screen and 3.0775462962962963 in the file (of 255)
+01-02 03:27:58.322  2659  2977 I AT      : photo asked VideoSpec(shortSide=404, width=508, height=404, fps=30, videoBps=1797670, audioBps=0, ceilingBps=1797670)
+01-02 03:27:58.322  2659  2977 I AT      : photo got 508x404 turn=0 4.000s 120 frames 30.00fps sound=false 58055 bytes in 1756 ms, listed 58055 bytes, note 404p  ·  30 FPS
+01-02 03:27:58.517  2659  2977 I AT      : photo: 510x405, saved (508, 404), off by 0.125 on screen and 1.5295138888888888 in the file (of 255)
+01-02 03:28:02.407  2659  2977 I AT      : photo flipped turned asked VideoSpec(shortSide=404, width=404, height=508, fps=30, videoBps=1797670, audioBps=0, ceilingBps=1797670)
+01-02 03:28:02.408  2659  2977 I AT      : photo flipped turned got 508x404 turn=90 4.000s 120 frames 30.00fps sound=false 26820 bytes in 1757 ms, listed 26820 bytes, note 404p  ·  30 FPS
+01-02 03:28:02.641  2659  2977 I AT      : photo flipped turned: 405x510, saved (404, 508), off by 0.16550925925925927 on screen and 1.6984953703703705 in the file (of 255)
+01-02 03:28:10.195  2659  2977 I AT      : full screen: 60 of 81 spots lit
+01-02 03:28:13.978  2659  2977 I AT      : after full screen: 80 of 81 spots lit
+01-02 03:28:20.348  2659  2977 I AT      : at 29.387754 dp a second, stopped 6 dp short of 6.0: 6.0
+01-02 03:28:22.635  2659  2977 I AT      : 5 dp back from the cut: 5.829861104488373
+01-02 03:28:24.201  2659  2977 I AT      : own end: 5.96, clip 0
+01-02 03:28:26.797  2659  2977 I AT      : own end: 5.96, clip 0
+01-02 03:28:29.497  2659  2977 I AT      : own end: 5.96, clip 0
+01-02 03:28:32.063  2659  2977 I AT      : own end: 5.96, clip 0
+01-02 03:28:34.666  2659  2977 I AT      : own end: 5.96, clip 0
+01-02 03:28:38.054  2659  2977 I AT      : last frame differs by [1.3842592592592593, 1.3842592592592593, 1.3842592592592593, 1.3842592592592593, 1.3842592592592593]
+01-02 03:28:39.491  2659  2977 I AT      : right end let go 6 dp from the line: 4.0
+01-02 03:28:42.774  2659  2977 I AT      : after trimming, the last frame kept differs by 3.1203703703703702
+01-02 03:28:43.831  2659  2977 I AT      : left end let go 6 dp from the line: 1.5
+01-02 03:28:46.768  2659  2977 I AT      : swipes from 1.0 landed at [13.937400100254955, 10.57395027598189, 8.657741877688553, 7.129873684980834, 6.0, 6.0, 4.647345903372055, 4.340759906782958]
+01-02 03:28:53.161  2659  2977 I AT      : after moving a clip: 81 of 81 spots lit
+01-02 03:28:59.831  2659  2977 I AT      : cut speed reorder asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=192000, ceilingBps=711203)
+01-02 03:28:59.831  2659  2977 I AT      : cut speed reorder got 640x360 turn=0 3.531s 105 frames 29.74fps sound=true 414522 bytes in 6669 ms, listed 414522 bytes, note 360p  ·  30 FPS
+01-02 03:29:14.072  2659  2977 I AT      : from the gallery: [Clip(id=1, uri=content://media/picker/0/com.android.providers.media.photopicker/media/62, name=62.mp4, photo=false, width=720, height=1280, fps=60.0, bps=214714, length=4.0, sound=true, start=0.0, end=4.0, speed=1.0, mute=false, turns=0, flip=false, crop=Crop(left=0.0, top=0.0, right=1.0, bottom=1.0), zoom=1.0, panX=0.0, panY=0.0)]
+01-02 03:29:16.931  2659  2977 I AT      : from the gallery: 70 of 81 spots lit
+01-02 03:29:32.663  2659  2977 I AT      : from gallery asked VideoSpec(shortSide=720, width=720, height=1280, fps=60, videoBps=3426343, audioBps=192000, ceilingBps=3426343)
+01-02 03:29:32.664  2659  2977 I AT      : from gallery got 1280x720 turn=270 4.031s 240 frames 59.54fps sound=true 1679824 bytes in 15726 ms, listed 1679824 bytes, note 720p  ·  60 FPS
+01-02 03:29:42.251  2659  2977 I AT      : limit 400000: first plan VideoSpec(shortSide=240, width=426, height=240, fps=30, videoBps=311376, audioBps=64000, ceilingBps=412319), final VideoSpec(shortSide=240, width=426, height=240, fps=30, videoBps=311376, audioBps=64000, ceilingBps=412319) -> 381164 bytes = 95%
+01-02 03:30:04.062  2659  2977 I AT      : limit 1000000: first plan VideoSpec(shortSide=480, width=854, height=480, fps=30, videoBps=855376, audioBps=96000, ceilingBps=1166214), final VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=757478, audioBps=96000, ceilingBps=757478) -> 855099 bytes = 85%
+01-02 03:30:14.608  2659  2977 I AT      : limit 2500000: first plan VideoSpec(shortSide=720, width=1280, height=720, fps=30, videoBps=2260544, audioBps=128000, ceilingBps=2260544), final VideoSpec(shortSide=720, width=1280, height=720, fps=30, videoBps=2260544, audioBps=128000, ceilingBps=2260544) -> 2334218 bytes = 93%
+01-02 03:30:31.266  2659  2977 I AT      : from the sheet: 854x480 turn=270 4.031s 120 frames 29.77fps sound=true 673888 bytes, 480p  ·  30 FPS, Movies/AVT
+01-02 03:30:34.744  2659  2977 I AT      : photo 600x900, tall 720x1280 60.0fps
+01-02 03:30:38.928  2659  2977 I AT      : after a photo and a tall video: 81 of 81 spots lit
+01-02 03:30:43.355  2659  2977 I AT      : caption at 0.5, 0.51999974
+01-02 03:31:02.156  2659  2977 I AT      : photo tall text asked VideoSpec(shortSide=360, width=360, height=640, fps=30, videoBps=643136, audioBps=192000, ceilingBps=643136)
+01-02 03:31:02.157  2659  2977 I AT      : photo tall text got 640x360 turn=90 13.531s 405 frames 29.93fps sound=true 1545468 bytes in 16959 ms, listed 1545468 bytes, note 360p  ·  30 FPS
+01-02 03:31:29.806  2659  2977 I AT      : zoom starts at 51.42857 dp for a second
+01-02 03:31:29.845  2659  2977 I AT      : after sliding 120 dp: 1.9444444179534912
+01-02 03:31:30.083  2659  2977 I AT      : after a fling: 8.0
+01-02 03:31:30.446  2659  2977 I AT      : pinched to 900.0, playhead 2.6
+01-02 03:31:37.618  2659  2977 I AT      : closest zoom 900.0: 50 dp moved 0.04444444552063942 s
+01-02 03:31:39.780  2659  2977 I AT      : tapped 50 dp along at 16.0: 3.125
+01-02 03:31:42.411  2659  2977 I AT      : at the very end: 80 of 81 spots lit
+01-02 03:31:49.286  2659  2977 I AT      : slid to 51.0 degrees
+01-02 03:32:01.369  2659  2977 I AT      : turned words asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=192000, ceilingBps=711203)
+01-02 03:32:01.369  2659  2977 I AT      : turned words got 640x360 turn=0 8.009s 240 frames 29.97fps sound=true 922332 bytes in 8949 ms, listed 922332 bytes, note 360p  ·  30 FPS
+01-02 03:32:02.267  2659  2977 I AT      : turned words cover 303..336 by 76..284 of 640x360, screen and file differ by 4.4155092592592595
+01-02 03:32:13.531  2659  2977 I AT      : muted asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=0, ceilingBps=711203)
+01-02 03:32:13.531  2659  2977 I AT      : muted got 640x360 turn=0 8.000s 240 frames 30.00fps sound=false 710036 bytes in 5737 ms, listed 710036 bytes, note 360p  ·  30 FPS
+01-02 03:32:26.995  2659  2977 I AT      : muted with song asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=192000, ceilingBps=711203)
+01-02 03:32:26.995  2659  2977 I AT      : muted with song got 640x360 turn=0 8.009s 240 frames 29.97fps sound=true 903061 bytes in 5955 ms, listed 903061 bytes, note 360p  ·  30 FPS
+01-02 03:32:35.204  2659  2977 I AT      : both sounds loop asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=192000, ceilingBps=711203)
+01-02 03:32:35.205  2659  2977 I AT      : both sounds loop got 640x360 turn=0 8.009s 240 frames 29.97fps sound=true 903061 bytes in 7904 ms, listed 903061 bytes, note 360p  ·  30 FPS
+01-02 03:32:52.578  2659  2977 I AT      : after opening: 81 of 81 spots lit
+01-02 03:32:55.225  2659  2977 I AT      : after 2.5 s playing=true position=2.503
+01-02 03:32:56.578  2659  2977 I AT      : after playing: 80 of 81 spots lit
+01-02 03:33:04.210  2659  2977 I AT      : sync out asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=192000, ceilingBps=711203)
+01-02 03:33:04.211  2659  2977 I AT      : sync out got 640x360 turn=0 8.009s 240 frames 29.97fps sound=true 903061 bytes in 7632 ms, listed 903061 bytes, note 360p  ·  30 FPS
+01-02 03:33:12.913  2659  2977 I AT      : cropped to Crop(left=0.21875, top=0.0, right=0.68130416, bottom=0.7500452)
+01-02 03:33:21.620  2659  2977 I AT      : crop asked VideoSpec(shortSide=360, width=394, height=360, fps=30, videoBps=435905, audioBps=192000, ceilingBps=435905)
+01-02 03:33:21.620  2659  2977 I AT      : crop got 394x360 turn=0 8.009s 240 frames 29.97fps sound=true 636056 bytes in 7370 ms, listed 636056 bytes, note 360p  ·  30 FPS
+01-02 03:33:22.417  2659  2977 I AT      : crop: 296x270, saved (394, 360), off by 0.7575231481481481 on screen and 1.0798611111111112 in the file (of 255)
+01-02 03:33:31.547  2659  2977 I AT      : crop turned asked VideoSpec(shortSide=360, width=360, height=394, fps=30, videoBps=435905, audioBps=192000, ceilingBps=435905)
+01-02 03:33:31.547  2659  2977 I AT      : crop turned got 394x360 turn=90 8.009s 240 frames 29.97fps sound=true 636056 bytes in 7275 ms, listed 636056 bytes, note 360p  ·  30 FPS
+01-02 03:33:32.327  2659  2977 I AT      : crop turned: 270x296, saved (360, 394), off by 0.7662037037037037 on screen and 1.0827546296296295 in the file (of 255)
+01-02 03:33:41.108  2659  2977 I AT      : crop turned flipped asked VideoSpec(shortSide=360, width=360, height=394, fps=30, videoBps=435905, audioBps=192000, ceilingBps=435905)
+01-02 03:33:41.108  2659  2977 I AT      : crop turned flipped got 394x360 turn=90 8.009s 240 frames 29.97fps sound=true 635133 bytes in 6992 ms, listed 635133 bytes, note 360p  ·  30 FPS
+01-02 03:33:41.898  2659  2977 I AT      : crop turned flipped: 270x296, saved (360, 394), off by 0.7939814814814815 on screen and 1.1481481481481481 in the file (of 255)
+01-02 03:33:51.979  2659  2977 I AT      : strip right of the line: 131.88674903100775 before, 45.56601259689923 after cutting it off
+01-02 03:33:55.029  2659  2977 I AT      : while pulling back: 162.63375 inside, 43.316196236559136 outside
+01-02 03:34:02.039  2659  2977 I AT      : cut off both ends asked VideoSpec(shortSide=180, width=320, height=180, fps=15, videoBps=210585, audioBps=192000, ceilingBps=210585)
+01-02 03:34:02.039  2659  2977 I AT      : cut off both ends got 320x180 turn=0 2.906s 42 frames 14.45fps sound=true 127404 bytes in 2823 ms, listed 127404 bytes, note 180p  ·  15 FPS
+01-02 03:34:11.594  2659  2977 I AT      : trimmed to 1.600000023841858..8.0
+01-02 03:34:17.475  2659  2977 I AT      : trimmed ends asked VideoSpec(shortSide=360, width=640, height=360, fps=30, videoBps=711203, audioBps=192000, ceilingBps=711203)
+01-02 03:34:17.476  2659  2977 I AT      : trimmed ends got 640x360 turn=0 4.809s 144 frames 29.94fps sound=true 562075 bytes in 5516 ms, listed 562075 bytes, note 360p  ·  30 FPS
